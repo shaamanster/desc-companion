@@ -1,0 +1,97 @@
+*{box-sizing:border-box}
+html{background:#101619;color:#e5ece9;font-family:Arial,sans-serif;font-size:16px}
+body{margin:0;padding:12px}
+button,input{font:inherit}
+button{min-height:44px;padding:10px 16px;border:1px solid #405052;border-radius:10px;background:#202c30;color:#e5ece9;cursor:pointer}
+button:focus,input:focus{outline:2px solid #a9d8bd;outline-offset:2px}
+button[aria-pressed=true],.primary{background:#a9d8bd;color:#14251c;border-color:#a9d8bd}
+input{background:#172125;color:#f0f4f2;border:1px solid #405052;border-radius:8px;padding:10px;min-height:44px}
+input[type=checkbox]{min-height:0;width:22px;height:22px;vertical-align:middle}
+header,.row,.modes,.controls,.presets{display:flex;align-items:center;justify-content:space-between}
+header{height:44px;color:#a1b2ac;font-size:14px}
+header button{font-size:14px;padding:8px 12px}
+.workspace{display:flex;align-items:center;justify-content:space-between;height:calc(100vh - 132px);min-height:210px}
+.day{width:34%;padding:0 12px}
+.eyebrow{font-size:14px;letter-spacing:2px;color:#a1b2ac}
+#clock{font-size:12vw;line-height:1.15;font-weight:bold;letter-spacing:-3px;font-variant-numeric:tabular-nums}
+#date{font-size:20px;color:#bbc8c2}
+.workday{margin-top:24px;max-width:440px}
+.track{height:9px;background:#293639;border-radius:6px;margin-top:12px;overflow:hidden}
+#dayBar{height:100%;background:#82b79a;width:0}
+#dayRemaining{color:#a1b2ac;margin:10px 0}
+.session{width:46%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center}
+.dial{display:block;border:0;padding:0;background:transparent;color:inherit;font:inherit;position:relative;width:calc(100vh - 136px);max-width:100%;max-height:100%}
+.dial svg{display:block;width:100%;height:auto}
+.dialText{position:absolute;top:50%;left:0;width:100%;transform:translateY(-50%);text-shadow:0 1px 5px #101619}
+#remaining{font-size:14vh;font-weight:bold;color:white;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+#status{font-size:16px;color:#fff;padding:6px}
+.modes,.controls{justify-content:center;margin:10px 0}
+.modes button,.controls button{margin:0 5px}
+footer{border-top:1px solid #2b393b;padding-top:6px}
+footer .eyebrow{display:none}
+#task{display:block;width:100%;font-size:22px;min-height:44px;padding:8px 12px;margin:0}
+#controlPanel,#settings{border-top:1px solid #405052;padding:12px 0;color:#bbc8c2}
+.presets{justify-content:center;flex-wrap:wrap}
+.presets button{margin:0 8px 8px 0}
+#customForm{display:flex}
+#customMinutes{width:80px;margin:0 8px 8px 0}
+h2{font-size:22px}
+.settingsGrid{display:flex;flex-wrap:wrap}
+.settingsGrid label{margin:8px 24px 8px 0}
+.settingsGrid input[type=number]{width:90px}
+#alert{position:fixed;bottom:20px;left:5%;width:90%;padding:24px;border:3px solid #e6b874;background:#283330;border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.65);text-align:center;z-index:5}
+#alertText{font-size:26px;margin-bottom:16px}
+body.dim #dashboard{opacity:.48}
+body.dim #alert{opacity:.85}
+[hidden]{display:none!important}
+.notice{padding:12px;background:#69472a}
+body.finished .dial{outline:3px solid #e6b874;border-radius:50%}
+
+@media(max-height:500px) and (orientation:landscape){body{padding:8px}
+header{height:38px}
+header button{min-height:34px;padding:5px 10px}
+.workspace{height:calc(100vh - 110px);min-height:150px}
+.dial{width:calc(100vh - 110px)}
+.day{width:34%;padding:0 8px}
+.session{width:46%}
+#remaining{font-size:16vh}
+#status{font-size:14px}
+.eyebrow{font-size:12px}
+#date{font-size:17px}
+.workday{margin-top:14px;font-size:14px}
+.track{margin-top:8px}
+#dayRemaining{margin:8px 0}
+#task{font-size:20px}
+footer{padding-top:4px}
+}
+
+@media(orientation:portrait){body{padding:10px}
+header{font-size:12px;height:auto;min-height:44px}
+header button{padding:8px;font-size:12px}
+#dim{display:none}
+.workspace{height:auto;min-height:0;display:block}
+.day{width:100%;text-align:center;padding:12px 0}
+#clock{font-size:20vw}
+#date{font-size:18px}
+.workday{margin:12px auto 0}
+.session{width:100%;height:auto}
+.dial{width:65vw;max-width:320px;margin:6px auto}
+#remaining{font-size:15vw}
+#status{font-size:14px}
+footer{margin-top:8px}
+#task{font-size:20px}
+}
+
+
+.quickTimers{width:17%;display:flex;flex-wrap:wrap;justify-content:space-between;align-content:center}
+.quickTimers button{width:47%;padding:8px 3px;margin:5px 0;font-size:16px;min-height:44px}
+.dial:focus{outline:2px solid #a9d8bd;outline-offset:3px}
+.dial[aria-label="Пауза"] #status{color:#fff}
+
+@media(orientation:portrait){.quickTimers{width:100%;margin:4px 0;flex-wrap:nowrap}
+.quickTimers button{width:23%;margin:0}
+.day{padding:8px 0}
+.session{width:100%}
+.dial{width:62vw}
+}
+

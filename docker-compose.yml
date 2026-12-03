@@ -1,0 +1,25 @@
+services:
+  web:
+    image: busybox:1.37.0
+    command: ["httpd", "-f", "-p", "8080", "-h", "/www"]
+    user: "${DESK_UID:-1000}:${DESK_GID:-1000}"
+    ports:
+      - "${DESK_BIND_IP:-127.0.0.1}:${DESK_PORT:-8092}:8080"
+    volumes:
+      - ./public:/www:ro
+      - ./data:/data
+      - ./data/public:/www/shared:ro
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    network_mode: bridge
+    mem_limit: 20m
+    cpus: 0.25
+    pids_limit: 32
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"

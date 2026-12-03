@@ -1,0 +1,12 @@
+# Local configuration and shared timer state
+.env
+.env.*
+!.env.example
+/data/
+/public/shared/*
+# Local tooling and OS files
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+!/public/shared/.gitkeep

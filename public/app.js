@@ -1,13 +1,13 @@
 (function () {
   'use strict';
   var KEY = 'desk-companion-v1', MIN = 60000;
-  var defaults = { version: 1, mode: 'timer', task: '', duration: 25 * MIN,
+  var defaults = { version: 1, mode: 'timer', task: '', labelId: 0, duration: 25 * MIN,
     timer: { running: false, end: 0, remaining: 25 * MIN, finished: false },
     watch: { running: false, started: 0, elapsed: 0 },
-    settings: { lang: 'en', workStart: '09:00', workEnd: '18:00', sound: true, dim: false, burn: true, breakInterval: 0, waterInterval: 0, moveInterval: 0 },
+    settings: { lang: 'en', clockFormat: '24', workStart: '09:00', workEnd: '18:00', sound: true, dim: false, burn: true, breakInterval: 0, waterInterval: 0, moveInterval: 0 },
     reminders: { breakInterval: 0, waterInterval: 0, moveInterval: 0 } };
   var state = JSON.parse(JSON.stringify(defaults)), audio = null, storageOK = true;
-  var dayEndObserved = 0;
+  var dayEndObserved = 0, savedLabels = [], labelsVersion = '';
   var offset = 0, clockSet = false, connected = false, busy = false, queue = [], taskEditing = false, taskDelay = null, revision = -1;
   var taskDue = 0, taskRejected = false, composing = false, taskStatusKey = '', alertKeys = [];
   function t(key) { return window.DeskI18N[state.settings.lang][key] || key; }
@@ -22,11 +22,13 @@
       if (finite(saved.clockOffset)) { offset = saved.clockOffset; }
       if (finite(saved.lastDayAlarm)) { state.lastDayAlarm = saved.lastDayAlarm; }
       if (saved.mode === 'timer' || saved.mode === 'watch') { state.mode = saved.mode; }
+      if (finite(saved.labelId) && saved.labelId >= 0) { state.labelId = saved.labelId; }
       if (typeof saved.task === 'string') { state.task = saved.task.slice(0, 180); }
       taskEditing = saved.taskPending === true;
       if (taskEditing) { taskStatusKey = 'taskPending'; }
       if (finite(saved.duration) && saved.duration >= MIN && saved.duration <= 1440 * MIN) { state.duration = saved.duration; }
       var timerSaved = saved.timer, w = saved.watch, s = saved.settings || {}, r = saved.reminders || {};
+      if (s.clockFormat === '12' || s.clockFormat === '24') { state.settings.clockFormat = s.clockFormat; }
       if (s.lang === 'en' || s.lang === 'uk') { state.settings.lang = s.lang; }
       if (timerSaved && finite(timerSaved.end) && finite(timerSaved.remaining) && timerSaved.remaining >= 0 && timerSaved.remaining <= 1440 * MIN) { state.timer = { running: timerSaved.running === true && timerSaved.end > 0, end: timerSaved.end, remaining: timerSaved.remaining, finished: timerSaved.finished === true }; }
       if (w && finite(w.started) && finite(w.elapsed) && w.elapsed >= 0) { state.watch = { running: w.running === true && w.started > 0, started: w.started, elapsed: w.elapsed }; }
@@ -119,13 +121,17 @@
     for (i = 0; i < nodes.length; i++) { nodes[i].textContent = nodes[i].getAttribute('data-minutes') + ' ' + t('minutes'); }
     el('task').placeholder = t('taskPlaceholder');
     el('language').value = state.settings.lang;
+    if (el('taskLabel').options && el('taskLabel').options.length) { el('taskLabel').options[0].textContent = t('savedLabels'); }
     if (!el('alert').hidden) { text('alertText', alertKeys.map(t).join(' · ')); }
   }
   function render(now) {
     text('taskStatus', taskStatusKey ? t(taskStatusKey) : '');
     text('syncStatus', connected ? t('shared') : t('offline'));
     var d = new Date(), days = t('days'), months = t('months');
-    text('clock', pad(d.getHours()) + ':' + pad(d.getMinutes()));
+    var twelve = state.settings.clockFormat === '12';
+    el('clockLine').className = twelve ? 'clockLine twelve' : 'clockLine';
+    text('clock', (twelve ? String(d.getHours() % 12 || 12) : pad(d.getHours())) + ':' + pad(d.getMinutes()));
+    el('clockPeriod').hidden = !twelve; text('clockPeriod', d.getHours() >= 12 ? 'PM' : 'AM');
     text('date', days[d.getDay()] + ', ' + d.getDate() + ' ' + months[d.getMonth()]);
     var timer = state.mode === 'timer', running = timer ? state.timer.running : state.watch.running;
     var ms = timer ? remaining(now) : elapsed(now), ratio = timer ? Math.max(0, Math.min(1, ms / state.duration)) : 1;
@@ -133,7 +139,6 @@
     el('sector').setAttribute('d', sector(ratio));
     el('sector').setAttribute('fill', !timer ? '#486b7a' : timerColor(ratio));
     el('dialButton').setAttribute('aria-label', running ? t('pause') : timer && state.timer.finished ? t('start25') : t('toggleSession'));
-    text('start', running ? t('pause') : (timer ? state.timer.finished ? t('again') : ms < state.duration ? t('resume') : t('start') : ms > 0 ? t('resume') : t('start')));
     el('timerMode').setAttribute('aria-pressed', String(timer)); el('watchMode').setAttribute('aria-pressed', String(!timer));
     document.body.className = (state.settings.dim ? 'dim ' : '') + (timer && state.timer.finished ? 'finished' : '');
     el('dim').setAttribute('aria-pressed', String(state.settings.dim));
@@ -165,7 +170,6 @@
     if (state.mode === 'timer' && (state.timer.finished || state.timer.remaining <= 0)) { startTimer(25); }
     else { send('toggle'); }
   }
-  el('start').onclick = toggleSession;
   el('dialButton').onclick = toggleSession;
   el('reset').onclick = function () { send('reset'); };
   el('timerMode').onclick = function () { setMode('timer'); }; el('watchMode').onclick = function () { setMode('watch'); };
@@ -180,16 +184,24 @@
   }
   function flushTask() {
     if (busy || !connected || !taskEditing || taskRejected || composing || Date.now() < taskDue) { return; }
-    request('task', 'task=' + encodeTask(state.task), state.task);
+    request('task', 'task=' + encodeTask(state.task) + '\nlabel=' + state.labelId, state.task, state.labelId);
   }
   function editTask() {
     if (composing) { return; }
-    state.task = cleanTask(el('task').value); el('task').value = state.task;
+    state.task = cleanTask(el('task').value); if (el('task').value !== state.task) { el('task').value = state.task; }
+    state.labelId = 0;
+    for (var j = 0; j < savedLabels.length; j++) { if (savedLabels[j].name.toLowerCase() === state.task.replace(/^\s+|\s+$/g, '').toLowerCase()) { state.labelId = savedLabels[j].id; break; } }
+    el('taskLabel').value = String(state.labelId);
     taskEditing = true; taskRejected = false; taskDue = Date.now() + 500;
     taskStatusKey = connected ? 'taskSaving' : 'taskPending'; save(); tick();
     if (taskDelay) { window.clearTimeout(taskDelay); }
     taskDelay = window.setTimeout(flushTask, 500);
   }
+  el('taskLabel').onchange = function () {
+    var id = Number(this.value);
+    for (var j = 0; j < savedLabels.length; j++) { if (savedLabels[j].id === id) { el('task').value = savedLabels[j].name; break; } }
+    editTask();
+  };
   el('task').oninput = editTask;
   el('task').oncompositionstart = function () { composing = true; };
   el('task').oncompositionend = function () { composing = false; editTask(); };
@@ -199,9 +211,29 @@
     save(); applyLanguage(); tick();
   };
   el('dim').onclick = function () { state.settings.dim = !state.settings.dim; save(); tick(); };
-  el('controlsToggle').onclick = function () { el('controlPanel').hidden = !el('controlPanel').hidden; this.setAttribute('aria-expanded', String(!el('controlPanel').hidden)); };
   el('settingsToggle').onclick = function () { el('settings').hidden = !el('settings').hidden; this.setAttribute('aria-expanded', String(!el('settings').hidden)); };
-  ['workStart', 'workEnd', 'sound', 'burn', 'breakInterval', 'waterInterval', 'moveInterval'].forEach(function (k) {
+  function workTimeInputs() {
+    var twelve = state.settings.clockFormat === '12';
+    el('format12').checked = twelve; el('format24').checked = !twelve;
+    ['workStart','workEnd'].forEach(function (key) {
+      var parts = state.settings[key].split(':'), hour = Number(parts[0]);
+      el(key).value = pad(twelve ? hour % 12 || 12 : hour) + ':' + parts[1];
+      el(key + 'Period').value = hour >= 12 ? 'PM' : 'AM'; el(key + 'Period').hidden = !twelve;
+    });
+  }
+  ['format24','format12'].forEach(function (id) { el(id).onchange = function () { if (!this.checked) { return; } state.settings.clockFormat = this.value === '12' ? '12' : '24'; save(); workTimeInputs(); tick(); }; });
+  ['workStart','workEnd'].forEach(function (key) {
+    function changeTime() {
+      var match = /^(\d{1,2}):([0-5]\d)$/.exec(el(key).value), twelve = state.settings.clockFormat === '12';
+      if (!match || Number(match[1]) > (twelve ? 12 : 23) || (twelve && Number(match[1]) < 1)) { workTimeInputs(); return; }
+      var hour = Number(match[1]);
+      if (twelve) { hour = hour % 12 + (el(key + 'Period').value === 'PM' ? 12 : 0); }
+      state.settings[key] = pad(hour) + ':' + match[2]; save(); workTimeInputs(); tick();
+    }
+    el(key).onchange = el(key + 'Period').onchange = changeTime;
+  });
+  workTimeInputs();
+  ['sound', 'burn', 'breakInterval', 'waterInterval', 'moveInterval'].forEach(function (k) {
     var input = el(k), checkbox = k === 'sound' || k === 'burn';
     if (checkbox) { input.checked = state.settings[k]; } else { input.value = state.settings[k]; }
     input.onchange = function () {
@@ -216,6 +248,13 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); if (!busy) { request(); } } });
   window.addEventListener('pageshow', tick);
   function applyShared(response) {
+    if (response.labels && JSON.stringify(response.labels) !== labelsVersion) {
+      savedLabels = response.labels; labelsVersion = JSON.stringify(savedLabels);
+      var picker = el('taskLabel');
+      while (picker.firstChild) { picker.removeChild(picker.firstChild); }
+      var blank = document.createElement('option'); blank.value = '0'; blank.textContent = t('savedLabels'); picker.appendChild(blank);
+      for (var j = 0; j < savedLabels.length; j++) { var option = document.createElement('option'); option.value = String(savedLabels[j].id); option.textContent = savedLabels[j].name; picker.appendChild(option); }
+    }
     var shared = response.state;
     if (!shared || !finite(response.now) || !finite(response.revision) || !shared.timer || !shared.watch) { throw new Error('state'); }
     if (!clockSet) { offset = response.now - Date.now(); clockSet = true; }
@@ -227,6 +266,7 @@
     if (completedHere && state.timer.running && nowTime() >= state.timer.end) { state.timer.running = false; state.timer.remaining = 0; state.timer.finished = true; }
     // Do not overwrite text while it is being entered on this device.
     if (!taskEditing) {
+      state.labelId = shared.labelId || 0; el('taskLabel').value = String(state.labelId);
       try { state.task = decodeURIComponent(escape(atob(shared.taskEncoded))); } catch (ignore) { state.task = ''; }
       if (el('task').value !== state.task) { el('task').value = state.task; }
     }
@@ -234,7 +274,12 @@
     if (oldEnd !== shared.timer.end || (completedHere && !state.timer.finished)) { el('alert').hidden = true; }
     if (revision !== response.revision) { revision = response.revision; save(); } tick();
   }
-  function request(command, extra, taskSnapshot) {
+  function request(command, extra, taskSnapshot, taskLabelSnapshot) {
+    // Capture the current draft atomically when starting a session immediately after typing.
+    if (command && command !== 'task' && taskEditing) {
+      taskSnapshot = state.task; taskLabelSnapshot = state.labelId;
+      extra = (extra ? extra + '\n' : '') + 'task=' + encodeTask(taskSnapshot) + '\nlabel=' + taskLabelSnapshot;
+    }
     busy = true;
     var xhr = new XMLHttpRequest(), ended = false;
     xhr.open(command ? 'POST' : 'GET', command || !clockSet ? 'cgi-bin/state' : 'shared/state.json?_=' + Date.now(), true);
@@ -259,8 +304,8 @@
           finish(false); return;
         }
         var response = JSON.parse(xhr.responseText);
-        if (command === 'task' && response.state.taskEncoded !== encodeTask(taskSnapshot)) { finish(false); return; }
-        if (command === 'task' && taskSnapshot === state.task && response.state.taskEncoded === encodeTask(taskSnapshot)) {
+        if (taskSnapshot !== undefined && response.state.taskEncoded !== encodeTask(taskSnapshot)) { finish(false); return; }
+        if (taskSnapshot !== undefined && taskSnapshot === state.task && (taskLabelSnapshot || 0) === state.labelId && response.state.taskEncoded === encodeTask(taskSnapshot)) {
           taskEditing = false; taskStatusKey = 'taskSaved'; save();
         }
         applyShared(response); finish(true);

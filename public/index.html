@@ -5,23 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101619">
   <title>Desk Companion</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <main id="dashboard">
   <header>
-    <span id="syncStatus" role="status">Connecting…</span>
-    <div>
-      <button id="controlsToggle" aria-expanded="false" data-i18n="controls">Controls</button>
+    <span id="syncStatus" role="status" class="srOnly">Connecting…</span>
+    <div class="headerTools">
       <button id="dim" aria-pressed="false" data-i18n="dim">Dim</button>
       <button id="settingsToggle" aria-expanded="false" data-i18n="settings">Settings</button>
+      <a href="history.html" class="navLink" data-i18n="timeLog">Time log</a>
+    </div>
+    <div class="sessionModes">
+      <button id="timerMode" aria-pressed="true" data-i18n="timer">Timer</button>
+      <button id="watchMode" aria-pressed="false" data-i18n="stopwatch">Stopwatch</button>
+      <button id="reset" data-i18n="reset">Reset</button>
     </div>
   </header>
   <div id="storageWarning" class="notice" data-i18n="storageWarning" hidden>Browser storage is unavailable. Local settings cannot be saved.</div>
   <section class="workspace">
     <div class="day">
       <div class="eyebrow" data-i18n="now">NOW</div>
-      <div id="clock">00:00</div>
+      <div class="clockLine" id="clockLine"><div id="clock">00:00</div><span id="clockPeriod" hidden></span></div>
       <div id="date"></div>
       <div class="workday">
         <div class="row"><span data-i18n="workday">Workday</span><span id="dayPercent"></span></div>
@@ -32,6 +37,7 @@
     <div id="presets" class="quickTimers" aria-label="Quick start" data-i18n-aria="quickTimers">
       <button data-minutes="5">5 min</button><button data-minutes="15">15 min</button>
       <button data-minutes="30">30 min</button><button data-minutes="60">60 min</button>
+      <form id="customForm"><input id="customMinutes" type="number" min="1" max="1440" value="45" aria-label="Minutes" data-i18n-aria="customMinutes"><button type="submit" data-i18n="start">Start</button></form>
     </div>
     <div class="session">
       <button type="button" class="dial" id="dialButton" aria-label="Start 25 minutes">
@@ -42,22 +48,17 @@
   </section>
   <footer>
     <label class="eyebrow" for="task" data-i18n="taskLabel">CURRENT TASK</label>
-    <input id="task" maxlength="180" placeholder="What are you working on?" autocomplete="off" aria-describedby="taskStatus">
+    <div class="taskFields"><input id="task" maxlength="180" placeholder="What are you working on?" autocomplete="off" aria-describedby="taskStatus"><select id="taskLabel" aria-label="Saved labels" data-i18n-aria="savedLabels"><option value="0">Saved labels…</option></select></div>
     <span id="taskStatus" role="status" aria-live="polite"></span>
   </footer>
-  <section id="controlPanel" hidden>
-    <label class="languagePicker"><span data-i18n="language">Language</span>
-      <select id="language"><option value="en">English</option><option value="uk">Українська</option></select>
-    </label>
-    <div class="modes"><button id="timerMode" aria-pressed="true" data-i18n="timer">Timer</button><button id="watchMode" aria-pressed="false" data-i18n="stopwatch">Stopwatch</button></div>
-    <div class="controls"><button id="start" class="primary">Start</button><button id="reset" data-i18n="reset">Reset</button></div>
-    <div class="presets"><form id="customForm"><input id="customMinutes" type="number" min="1" max="1440" value="30" aria-label="Minutes" data-i18n-aria="customMinutes"><button type="submit" data-i18n="launch">Start timer</button></form></div>
-  </section>
   <section id="settings" hidden>
     <h2 data-i18n="settings">Settings</h2>
+    <label class="languagePicker"><span data-i18n="language">Language</span><select id="language"><option value="en">English</option><option value="uk">Українська</option></select></label>
+
+    <fieldset class="clockFormat"><legend data-i18n="timeFormat">Clock format</legend><label><input id="format24" type="radio" name="clockFormat" value="24" checked> <span data-i18n="format24">24-hour</span></label><label><input id="format12" type="radio" name="clockFormat" value="12"> <span data-i18n="format12">12-hour (AM/PM)</span></label></fieldset>
     <div class="settingsGrid">
-      <label><span data-i18n="workStart">Workday starts</span> <input id="workStart" type="time"></label>
-      <label><span data-i18n="workEnd">Workday ends</span> <input id="workEnd" type="time"></label>
+      <label><span data-i18n="workStart">Workday starts</span> <input id="workStart" type="text" inputmode="text" maxlength="5" placeholder="09:00" class="workTime"><select id="workStartPeriod" aria-label="AM/PM"><option value="AM">AM</option><option value="PM">PM</option></select></label>
+      <label><span data-i18n="workEnd">Workday ends</span> <input id="workEnd" type="text" inputmode="text" maxlength="5" placeholder="18:00" class="workTime"><select id="workEndPeriod" aria-label="AM/PM"><option value="AM">AM</option><option value="PM">PM</option></select></label>
       <label><input id="sound" type="checkbox"> <span data-i18n="sound">Sound</span></label>
       <button id="testSound" type="button" data-i18n="testSound">Test sound</button>
       <label><input id="burn" type="checkbox"> <span data-i18n="burn">Shift display once a minute</span></label>
@@ -72,7 +73,7 @@
   </section>
 </main>
 <aside id="alert" role="alert" hidden><div id="alertText"></div><button id="dismiss" data-i18n="dismiss">Got it</button></aside>
-<script src="i18n.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="i18n.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

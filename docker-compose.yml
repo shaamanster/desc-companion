@@ -1,12 +1,13 @@
 services:
   web:
-    image: busybox:1.37.0
-    command: ["httpd", "-f", "-p", "8080", "-h", "/www"]
+    build: .
+    image: desk-companion:local
     user: "${DESK_UID:-1000}:${DESK_GID:-1000}"
     ports:
       - "${DESK_BIND_IP:-127.0.0.1}:${DESK_PORT:-8092}:8080"
     volumes:
       - ./public:/www:ro
+      - ./server:/app:ro
       - ./data:/data
       - ./data/public:/www/shared:ro
     restart: unless-stopped

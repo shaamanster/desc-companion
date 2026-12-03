@@ -1,0 +1,16 @@
+#!/bin/sh
+. "${DESK_LIB_DIR:-/app}/common.sh"
+body
+case "$command" in read|labelCreate) :;; *) reply_error '400 Bad Request' 'command';; esac
+if [ "$command" = labelCreate ]; then encoded "$name_input"; fi
+lock_store
+normalize
+if [ "$command" = labelCreate ]; then
+ name_expr=$(text_sql "$name_input")
+ [ "$(sql "SELECT length(trim($name_expr));")" -gt 0 ] || reply_error '400 Bad Request' 'name'
+ add_sql "INSERT OR IGNORE INTO labels(name,created_at) VALUES(trim($name_expr),$now);"
+fi
+save_state
+publish
+headers
+state_json

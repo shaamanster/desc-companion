@@ -1,6 +1,9 @@
 /* No runtime dependencies. Language is a per-device preference. */
 window.DeskI18N = {
   en: {
+    timeFormat: 'Clock format', format24: '24-hour', format12: '12-hour (AM/PM)',
+    timeLog: 'Time log', savedLabels: 'Saved labels…', backDashboard: 'Dashboard', labelName: 'Label name', addLabel: 'Add label', labels: 'Labels',
+    accounting: 'Time tracking', trackingHelp: 'Actual working time, excluding pauses. Labels and task names are captured when a session starts.', search: 'Search tasks or labels', allLabels: 'All labels', today: 'Today', week: 'Last 7 days', allTime: 'All time', period: 'Period', refresh: 'Refresh', totalWorked: 'Total worked', byLabel: 'By label or task', sessions: 'Sessions', worked: 'Worked', started: 'Started', task: 'Task', label: 'Label', status: 'Status', previous: 'Previous', next: 'Next', noSessions: 'No sessions yet. Start a timer on the dashboard.', unnamed: 'Unlabeled', running: 'Running', paused: 'Paused', completed: 'Completed', stopped: 'Stopped', imported: 'Tracked since upgrade', loading: 'Loading…', loadFailed: 'Could not load time records. Please retry.', labelReady: 'Label is ready to use', labelError: 'Could not create this label',
     connecting: 'Connecting…', shared: 'Shared timer', offline: 'Pi is offline', controls: 'Controls', settings: 'Settings', dim: 'Dim',
     storageWarning: 'Browser storage is unavailable. Local settings cannot be saved.', now: 'NOW', workday: 'Workday', dayProgress: 'Workday progress', quickTimers: 'Quick start', minutes: 'min',
     start25: 'Start 25 minutes', toggleSession: 'Start or resume session', taskLabel: 'CURRENT TASK', taskPlaceholder: 'What are you working on?',
@@ -17,6 +20,9 @@ window.DeskI18N = {
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
   },
   uk: {
+    timeFormat: 'Формат годинника', format24: '24 години', format12: '12 годин (AM/PM)',
+    timeLog: 'Облік часу', savedLabels: 'Готові лейбли…', backDashboard: 'Таймер', labelName: 'Назва лейбла', addLabel: 'Додати лейбл', labels: 'Лейбли',
+    accounting: 'Облік часу', trackingHelp: 'Фактичний час роботи без пауз. Лейбл і назва завдання фіксуються на початку сесії.', search: 'Пошук за завданням або лейблом', allLabels: 'Усі лейбли', today: 'Сьогодні', week: 'Останні 7 днів', allTime: 'Увесь час', period: 'Період', refresh: 'Оновити', totalWorked: 'Відпрацьовано', byLabel: 'За лейблом або завданням', sessions: 'Сесії', worked: 'Час роботи', started: 'Початок', task: 'Завдання', label: 'Лейбл', status: 'Стан', previous: 'Назад', next: 'Далі', noSessions: 'Сесій ще немає. Запустіть таймер на головному екрані.', unnamed: 'Без лейбла', running: 'Працює', paused: 'Пауза', completed: 'Завершено', stopped: 'Зупинено', imported: 'Облік від моменту оновлення', loading: 'Завантаження…', loadFailed: 'Не вдалося завантажити записи. Повторіть спробу.', labelReady: 'Лейбл готовий до використання', labelError: 'Не вдалося створити лейбл',
     connecting: 'Підключення…', shared: 'Спільний таймер', offline: 'Немає зв’язку з Pi', controls: 'Керування', settings: 'Налаштування', dim: 'Приглушити',
     storageWarning: 'Сховище браузера недоступне. Локальні налаштування не збережуться.', now: 'ЗАРАЗ', workday: 'Робочий день', dayProgress: 'Прогрес робочого дня', quickTimers: 'Швидкий запуск', minutes: 'хв',
     start25: 'Запустити 25 хвилин', toggleSession: 'Запустити або продовжити сесію', taskLabel: 'ПОТОЧНЕ ЗАВДАННЯ', taskPlaceholder: 'Над чим працюємо?',

@@ -68,7 +68,7 @@ footer{padding-top:4px}
 @media(orientation:portrait){body{padding:10px}
 header{font-size:12px;height:auto;min-height:44px}
 header button{padding:8px;font-size:12px}
-#dim{display:none}
+
 .workspace{height:auto;min-height:0;display:block}
 .day{width:100%;text-align:center;padding:12px 0}
 #clock{font-size:20vw}
@@ -105,3 +105,28 @@ select{font:inherit;background:#172125;color:#e5ece9;border:1px solid #405052;bo
 @media(max-height:500px) and (orientation:landscape){.workspace{height:calc(100vh - 130px)}.dial{width:calc(100vh - 130px)}}
 @media(orientation:portrait){.workspace{height:auto}.dial{width:57vw}}
 .quickTimers button{white-space:nowrap;font-size:14px;padding-left:1px;padding-right:1px}
+
+.navLink{display:inline-block;color:#e5ece9;text-decoration:none;border:1px solid #405052;border-radius:10px;padding:8px 10px;min-height:34px;font-size:14px;vertical-align:middle}
+.taskFields{display:flex;width:100%;align-items:stretch}.taskFields #task,.taskFields #taskLabel{width:50%;min-width:0;margin:0;font-size:18px}.taskFields #task{border-radius:8px 0 0 8px}.taskFields #taskLabel{border-radius:0 8px 8px 0;padding:8px}
+@media(orientation:portrait){header{flex-wrap:wrap}header>div{display:flex;flex-wrap:wrap;justify-content:space-between;width:100%;gap:3px}header>span{display:block;width:100%;margin-bottom:4px}header button,.navLink{font-size:12px;padding:6px;min-height:36px}}
+
+.srOnly{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0);white-space:nowrap}
+header{display:flex;justify-content:space-between;align-items:center}.headerTools{width:53%;display:flex;gap:4px;align-items:center;justify-content:flex-start}.sessionModes{width:46%;display:flex;gap:4px;justify-content:center;align-items:center}.sessionModes button{font-size:14px;padding:7px 10px;min-height:36px}
+.quickTimers #customForm{width:100%;display:flex;justify-content:space-between;margin:0}.quickTimers #customMinutes{width:47%;min-width:0;margin:5px 0;padding:4px 1px;font-size:14px}.quickTimers #customForm button{width:47%;margin:5px 0}
+@media(max-height:500px) and (orientation:landscape){header button,.navLink{font-size:13px;padding:6px 8px;min-height:34px}.sessionModes button{font-size:13px;padding:6px 8px;min-height:34px}}
+@media(orientation:portrait){header .headerTools,header .sessionModes{width:100%;justify-content:center;flex-wrap:wrap;margin:2px 0}.headerTools button,.sessionModes button,.navLink{font-size:12px;padding:6px}.taskFields #task,.taskFields #taskLabel{font-size:16px}}
+
+.clockLine{display:flex;align-items:baseline}.clockLine #clockPeriod{font-size:16px;color:#a1b2ac;margin-left:6px}.workTime{width:85px}.settingsGrid .workTime+select{margin-left:5px;width:68px;padding:8px 4px}.clockFormat{border:1px solid #405052;border-radius:8px;padding:12px;margin:12px 0}.clockFormat label{display:inline-block;margin:4px 20px 4px 0}.clockFormat input[type=radio]{min-height:0;width:20px;height:20px;padding:0;vertical-align:middle}@media(orientation:portrait){.clockLine{justify-content:center}}
+@media(orientation:portrait){.quickTimers{flex-wrap:wrap}.quickTimers>button{width:23%}.quickTimers #customForm{width:100%;margin-top:5px}}
+.navLink,.navLink:visited{display:inline-flex;align-items:center;justify-content:center;background:#202c30;color:#e5ece9;border:1px solid #405052;border-radius:10px;font:inherit;font-size:14px;min-height:44px;padding:8px 12px;text-decoration:none}
+.navLink:focus{outline:2px solid #a9d8bd;outline-offset:2px}
+@media(max-height:500px) and (orientation:landscape){.navLink{font-size:13px;padding:6px 8px;min-height:34px}}
+@media(orientation:portrait){.navLink{font-size:12px;padding:6px;min-height:36px}}
+
+.quickTimers #customMinutes{text-align:center}
+.quickTimers #customMinutes{-moz-appearance:textfield;appearance:textfield}
+.quickTimers #customMinutes::-webkit-inner-spin-button,.quickTimers #customMinutes::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.historyPage .navLink{min-height:44px;padding:10px 16px;font-size:16px}
+
+.clockLine.twelve #clock{font-size:10vw}
+@media(orientation:portrait){.clockLine.twelve #clock{font-size:18vw}}

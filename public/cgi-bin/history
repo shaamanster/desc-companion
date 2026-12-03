@@ -1,0 +1,26 @@
+#!/bin/sh
+. "${DESK_LIB_DIR:-/app}/common.sh"
+body
+case "$command" in read|history) :;; *) reply_error '400 Bad Request' 'command';; esac
+encoded "$search_input"
+uint "$label_input" 2147483647; uint "$from_input" 99999999999999; uint "$to_input" 99999999999999; uint "$offset_input" 1000000000
+case "$sort_input" in started) order_by=started_at;; task) order_by=task;; label) order_by=label;; worked) order_by=worked_ms;; status) order_by=status;; *) reply_error '400 Bad Request' 'sort';; esac
+case "$direction_input" in asc|desc) :;; *) reply_error '400 Bad Request' 'direction';; esac
+lock_store
+normalize
+save_state
+publish
+[ "$to_input" -gt 0 ] || to_input=$now
+[ "$to_input" -ge "$from_input" ] || reply_error '400 Bad Request' 'range'
+search_expr=$(text_sql "$search_input")
+filter="($label_input=0 OR s.label_id=$label_input) AND instr(lower(s.task||' '||coalesce(l.name,'')),lower($search_expr))>0 AND s.started_at <= $to_input AND coalesce(s.ended_at,$now) >= $from_input"
+cte="WITH work AS (
+SELECT s.id,s.task,coalesce(l.name,'') AS label,s.mode,s.started_at,s.ended_at,
+ CASE WHEN s.status='running' AND s.mode='timer' AND (SELECT max(deadline) FROM segments WHERE session_id=s.id) <= $now THEN 'completed' ELSE s.status END AS status,
+ s.imported,coalesce(sum(max(0,min(coalesce(g.ended_at,$now),coalesce(g.deadline,$now),$to_input)-max(coalesce(g.started_at,$now),$from_input))),0) AS worked_ms
+FROM sessions s LEFT JOIN labels l ON l.id=s.label_id LEFT JOIN segments g ON g.session_id=s.id
+WHERE $filter GROUP BY s.id)"
+headers
+sql "$cte SELECT json_object('now',$now,'total',coalesce((SELECT sum(worked_ms) FROM work),0),'count',(SELECT count(*) FROM work),
+ 'summary',json((SELECT json_group_array(json_object('name',name,'worked',worked,'sessions',sessions)) FROM (SELECT CASE WHEN label<>'' THEN label ELSE task END AS name,sum(worked_ms) AS worked,count(*) AS sessions FROM work GROUP BY name COLLATE NOCASE ORDER BY worked DESC))),
+ 'sessions',json((SELECT json_group_array(json_object('id',id,'task',task,'label',label,'mode',mode,'started',started_at,'ended',ended_at,'status',status,'worked',worked_ms,'imported',imported)) FROM (SELECT * FROM work ORDER BY $order_by COLLATE NOCASE $direction_input,id DESC LIMIT 50 OFFSET $offset_input))));"

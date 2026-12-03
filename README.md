@@ -16,8 +16,8 @@ Start a timer on your computer and see the same countdown on your phone. Pause i
 - Visual countdown: a shrinking circular sector gradually changes from green through orange to red.
 - **25 minutes by default.** Tap the circle to start, tap again to pause, and tap again to resume.
 - Four permanent **5 / 15 / 30 / 60 min** buttons in two columns between the clock and timer. Each starts a new countdown immediately.
-- Custom durations from 1 to 1440 minutes, reset and stopwatch in the Controls panel.
-- An optional shared task label. A task is never required to start a timer.
+- A custom-duration input (45 minutes initially) and Start button form the third row of the quick timers. Timer / Stopwatch / Reset are above the circle.
+- A 50/50 task row: free text on the left, saved labels on the right. Choosing a label fills the text field; typing is still optional.
 - Task autosave with an inline save status, a local draft and retry after reconnection.
 - Configurable workday start/end, progress bar and time remaining. Overnight shifts are supported.
 - Optional break, water and movement reminders.
@@ -25,6 +25,8 @@ Start a timer on your computer and see the same countdown on your phone. Pause i
 - Dark interface, dim mode and a small display shift once a minute.
 - Landscape first, with a portrait layout as well.
 - English and Ukrainian interface languages, saved independently on each device.
+- A dedicated Time log page with SQLite session history, label creation, search, sortable tables, date/label filters and pagination.
+- A 24-hour / 12-hour clock setting that also controls workday time inputs and AM/PM selectors.
 
 ## Requirements
 
@@ -32,7 +34,7 @@ Start a timer on your computer and see the same countdown on your phone. Pause i
 
 **Client:** a browser with JavaScript, localStorage and SVG. The interface uses ES5 and CSS flexbox to accommodate older Android WebViews, including Android 7. Open the same URL on your desktop, tablet or phone. The installed WebView version depends on the device.
 
-No Node.js, Python, npm, database or separate backend daemon is required on the host. There are no external API calls, CDNs, web fonts or network dependencies during normal operation.
+No Node.js, Python, npm or separate database daemon is required at runtime. The small Docker image combines BusyBox with the SQLite command-line tool on Alpine Linux. There are no external API calls, CDNs, web fonts or network dependencies during normal operation.
 
 ## Quick start on a Raspberry Pi
 
@@ -60,7 +62,7 @@ mkdir -p data/public
 chmod 700 data
 chmod +x public/cgi-bin/state
 sudo docker compose -p desk-companion config --quiet
-sudo docker compose -p desk-companion up -d
+sudo docker compose -p desk-companion up -d --build
 ```
 
 Open **http://192.168.1.5:8092/** from any device on the same network, substituting your configured address and port. Without an `.env` file, the default binding is `127.0.0.1:8092`, accessible only on the host itself.
@@ -81,7 +83,7 @@ Leave the task field empty if you prefer. It is simply an optional reminder of w
 
 ## Interface language
 
-Open **Controls → Language** and choose **English** or **Українська**. English is the default. The selection is saved on that device and survives page reloads.
+Open **Settings → Language** and choose **English** or **Українська**. English is the default. The selection is saved on that device and survives page reloads.
 
 Buttons, dates, settings, status messages, notifications and accessible labels are translated. Your task text is shared as entered and is not translated.
 
@@ -89,7 +91,7 @@ Buttons, dates, settings, status messages, notifications and accessible labels a
 
 **Circle:** start, pause or resume the active session. Tapping after a completed countdown starts the default 25 minutes.
 
-**5 / 15 / 30 / 60 min:** immediately replace the current countdown. For another duration, open **Controls**.
+**5 / 15 / 30 / 60 min:** immediately replace the current countdown. For another duration, use the custom input in the third quick-timer row.
 
 **Reset:** stop the countdown and return to 25 minutes. In stopwatch mode, reset clears the elapsed time. Switching modes pauses the previous session while retaining its value.
 
@@ -99,11 +101,27 @@ Buttons, dates, settings, status messages, notifications and accessible labels a
 
 **Reminders:** disabled by default. Set an interval of 1–1440 minutes, or 0 to disable that reminder. Returning after a long absence does not replay a queue of missed reminders.
 
+## Time tracking and labels
+
+![Time log with demo sessions](docs/history.jpg)
+
+Open **Time log** from the top-left tools. Create a label there; it appears in the dashboard dropdown on connected devices. Choosing it inserts its name into the left-hand task field. A manually typed task is also recorded, even without a saved label.
+
+Each countdown or stopwatch creates one session. Active intervals are stored separately, so pausing does not add work. Resuming continues the same session; Reset or replacing a timer preserves its actual partial duration. Repeated reads and multiple connected displays do not create duplicate records. The task and label are captured at session start, so editing the field later affects the next session rather than rewriting the past.
+
+The Time log page has totals by label/task and a session table. Search, filter Today / Last 7 days / All time, filter by label, and click column headings to sort. Sessions are paginated in groups of 50; totals cover the whole filtered result, not just the current page. Date filters clip active intervals at their boundaries, including work across midnight. Free-text task search follows SQLite's default case behavior: ASCII is case-insensitive; non-ASCII case variants may need matching case. The label filter is independent of name case.
+
+The database is `data/desk-companion.sqlite3`. No history from before this feature is invented. If a timer was already running during the upgrade, its countdown is preserved and only work from the upgrade onward is recorded, marked in the session table. An overdue countdown is capped at its scheduled end even if all browsers were closed. Browser shutdown alone does not pause a stopwatch.
+
+## Clock format
+
+Choose **Settings → Clock format → 24-hour / 12-hour (AM/PM)**. In 24-hour mode, the workday fields accept `HH:MM` from `00:00` to `23:59`. In 12-hour mode they accept `01:00`–`12:59` with explicit AM/PM selectors. Switching formats changes the display without changing the configured start/end instants.
+
 ## Shared state versus device settings
 
 **Shared:** timer/stopwatch mode, duration, start, pause, remaining/elapsed time and the task label.
 
-**Local to each device:** language, sound, dimming, display shifting, workday hours and reminder intervals. For example, you can keep sound enabled on the phone while muting it on the desktop.
+**Local to each device:** language, clock format, sound, dimming, display shifting, workday hours and reminder intervals. For example, you can keep sound enabled on the phone while muting it on the desktop.
 
 Updates normally arrive about once per second. Hidden tabs stop polling and synchronize when brought back into view. There are no user accounts: devices that can access the LAN address control the same timer.
 
@@ -113,30 +131,31 @@ Updates normally arrive about once per second. Hidden tabs stop polling and sync
 Phone / tablet / desktop browser
     ├── HTML + CSS + ES5 JavaScript
     ├── GET shared/state.json — shared state once a second
-    └── GET/POST cgi-bin/state — initial synchronization / commands
+    ├── GET/POST cgi-bin/state — initial synchronization / commands
+    └── cgi-bin/history + cgi-bin/labels — tracking queries and labels
                          │
               BusyBox httpd, one container
                          │
-              data/ — persistent state files
+              data/desk-companion.sqlite3 + public JSON cache
 ```
 
 - `public/index.html`, `public/style.css`, `public/i18n.js` and `public/app.js`: a frontend with no build step.
-- `public/cgi-bin/state`: a shell CGI handler that validates commands and serializes changes with `flock`.
-- `data/state`: the private state file; `data/public/state.json`: its public representation.
-- Writes are atomic: a temporary file replaces the previous one. Reads do not rewrite state every second.
+- `public/cgi-bin/state`, `history`, `labels`: shell CGI handlers. `server/common.sh` shares validation, locking and database access; `server/schema.sql` defines the tables.
+- `data/desk-companion.sqlite3`: private shared state, labels, sessions and active segments. `data/public/state.json` is the lightweight polling cache. The old `data/state` is read only during first migration.
+- Session and timer-state changes commit together in a SQLite transaction under `flock`. The public JSON cache is replaced atomically. Ordinary polling reads do not write to the database.
 - A running countdown uses an absolute end timestamp; the stopwatch uses a start timestamp plus accumulated active time.
 - Initial synchronization accounts for the clock difference between the client and Pi. The clock and workday use the device's local time.
 - localStorage holds cached state, unsaved task drafts and device preferences. The Pi remains the source of shared state.
 
 The container runs as a non-root user, with a read-only root filesystem and no Linux capabilities. `public/` is mounted read-only; only `data/` is writable. Limits: **20 MiB RAM**, 0.25 CPU and 32 processes. `restart: unless-stopped` enables automatic startup after Docker or host restarts.
 
-Short measurements on the original Pi with several connected clients showed roughly 0.5–1.4 MiB RAM and 1–2% CPU. These are snapshots of one installation, not a guaranteed load profile.
+Functional checks on the Pi showed idle memory below 1 MiB and a peak around 4 MiB while exercising SQLite, within the 20 MiB limit. These are measurements of one installation, not a guaranteed load profile.
 
 ## Updates, backups and shutdown
 
 ```sh
 git pull --ff-only
-sudo docker compose -p desk-companion up -d
+sudo docker compose -p desk-companion up -d --build
 ```
 
 Static assets and CGI are bind-mounted: editing them requires **no image rebuild or container restart**. Refresh the page once after frontend changes. Timer actions then synchronize automatically.
@@ -169,8 +188,8 @@ node tests/test_client.js
 python3 tests/test_shared.py
 ```
 
-Node.js and Python are needed only for these checks, not at runtime. CGI tests use isolated temporary files and never change a running timer. Tests cover shared state, pause/resume, stopwatch, Unicode tasks, validation, persistence, completion, sound counts, circle interaction, autosave retries, stale acknowledgements and both languages.
+Node.js, Python and a `sqlite3` CLI on PATH are needed for these development checks; the host does not need them installed to run Docker. CGI tests use isolated temporary files and never change a running timer. Tests cover shared state, pause/resume, stopwatch, Unicode tasks, validation, persistence, completion, sound counts, circle interaction, autosave retries, stale acknowledgements and both languages.
 
 ## Future scope
 
-MQTT, calendars, session statistics, project history and external integrations are not implemented. The design stays small: one display, one shared timer and one container.
+MQTT, calendars, label editing/deletion and external integrations are not implemented. The design stays small: one display, one shared timer and one container.

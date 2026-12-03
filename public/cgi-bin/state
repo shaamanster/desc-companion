@@ -1,77 +1,45 @@
 #!/bin/sh
-# Same-origin shared timer. BusyBox CGI; no daemon or external dependencies.
-set -eu
-export LC_ALL=C
-DATA=${DESK_DATA_DIR:-/data}
-reply_error() { printf 'Desk Companion request rejected: %s %s\n' "$1" "$2" >&2; printf 'Status: %s\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n{"error":"%s"}\n' "$1" "$2"; exit 0; }
-case "${REQUEST_METHOD:-GET}" in GET) command=read;; POST)
-  [ "${CONTENT_TYPE:-}" = 'application/octet-stream' ] || reply_error '415 Unsupported Media Type' 'content_type'
-  case "${CONTENT_LENGTH:-}" in ''|*[!0-9]*) reply_error '400 Bad Request' 'length';; esac
-  [ "$CONTENT_LENGTH" -le 2048 ] || reply_error '413 Content Too Large' 'length'
-  body=$(dd bs=1 count="$CONTENT_LENGTH" 2>/dev/null)
-  command= minutes= task_input=
-  # Split only the first '='; read with IFS='=' drops a single Base64 padding '='.
-  while IFS= read -r line; do
-    key=${line%%=*}
-    value=${line#*=}
-    case "$key" in command) command=$value;; minutes) minutes=$value;; task) task_input=$value;; '') :;; *) reply_error '400 Bad Request' 'field';; esac
-  done <<EOF
-$body
-EOF
-  case "$command" in timer|toggle|reset|timerMode|watchMode|task) :;; *) reply_error '400 Bad Request' 'command';; esac
-  if [ "$command" = timer ]; then
-    case "$minutes" in ''|*[!0-9]*) reply_error '400 Bad Request' 'minutes';; esac
-    [ "${#minutes}" -le 4 ] && [ "$minutes" -ge 1 ] && [ "$minutes" -le 1440 ] || reply_error '400 Bad Request' 'minutes'
-  fi
-  if [ "$command" = task ]; then
-    [ "${#task_input}" -le 960 ] || reply_error '400 Bad Request' 'task'
-    case "$task_input" in *[!A-Za-z0-9+/=]*) reply_error '400 Bad Request' 'task';; esac
-    printf '%s' "$task_input" | base64 -d >/dev/null 2>&1 || reply_error '400 Bad Request' 'task'
-  fi
-  ;; *) reply_error '405 Method Not Allowed' 'method';; esac
-exec 9>>"$DATA/lock"
-flock -x 9
-rev=0 mode=timer duration=1500000 trun=0 tend=0 trem=1500000 finished=0 wrun=0 wstart=0 welapsed=0 task=
-if [ -f "$DATA/state" ]; then
-  IFS='|' read -r rev mode duration trun tend trem finished wrun wstart welapsed task < "$DATA/state"
+. "${DESK_LIB_DIR:-/app}/common.sh"
+body
+case "$command" in read|timer|toggle|reset|timerMode|watchMode|task) :;; *) reply_error '400 Bad Request' 'command';; esac
+if [ "$command" = timer ]; then uint "$minutes" 1440; [ "$minutes" -ge 1 ] || reply_error '400 Bad Request' 'minutes'; fi
+if [ "$has_task" = 1 ]; then encoded "$task_input"; uint "$label_input" 2147483647; fi
+lock_store
+normalize
+if [ "$has_task" = 1 ] && [ "$label_input" -gt 0 ]; then
+ [ "$(sql "SELECT count(*) FROM labels WHERE id=$label_input;")" = 1 ] || reply_error '400 Bad Request' 'label'
 fi
-now=$(( $(date +%s) * 1000 ))
-changed=0
-if [ "$trun" = 1 ] && [ "$now" -ge "$tend" ]; then trun=0 trem=0 finished=1 changed=1; fi
-pause_all() {
-  if [ "$trun" = 1 ]; then trem=$((tend-now)); [ "$trem" -ge 0 ] || trem=0; trun=0; fi
-  if [ "$wrun" = 1 ]; then welapsed=$((welapsed+now-wstart)); wrun=0; fi
-}
+if [ "$has_task" = 1 ]; then task=$task_input label=$label_input; task_expr=$(text_sql "$task"); changed=1; fi
 case "$command" in
-  timer) pause_all; mode=timer duration=$((minutes*60000)); trun=1; tend=$((now+duration)); trem=$duration; finished=0; changed=1;;
-  timerMode|watchMode) pause_all; if [ "$command" = timerMode ]; then mode=timer; else mode=watch; fi; changed=1;;
-  toggle)
-    if [ "$mode" = timer ]; then
-      if [ "$trun" = 1 ]; then pause_all; else
-        if [ "$trem" -le 0 ] || [ "$finished" = 1 ]; then trem=$duration; fi
-        trun=1; tend=$((now+trem)); finished=0
-      fi
-    else
-      if [ "$wrun" = 1 ]; then pause_all; else wrun=1; wstart=$now; fi
-    fi; changed=1;;
-  reset) if [ "$mode" = timer ]; then duration=1500000 trun=0 tend=0 trem=1500000 finished=0; else wrun=0 wstart=0 welapsed=0; fi; changed=1;;
-  task) task=$task_input; changed=1;;
+ timer)
+  pause_all; end_session "$tid" stopped "$now"
+  mode=timer duration=$((minutes*60000)) trun=1 tend=$((now+minutes*60000)) trem=$((minutes*60000)) finished=0
+  new_session timer; tid=$sid; changed=1;;
+ timerMode|watchMode)
+  pause_all; if [ "$command" = timerMode ]; then mode=timer; else mode=watch; fi; changed=1;;
+ toggle)
+  if [ "$mode" = timer ]; then
+   if [ "$trun" = 1 ]; then pause_all; else
+    if [ "$trem" -le 0 ] || [ "$finished" = 1 ]; then trem=$duration; tid=0; fi
+    trun=1 tend=$((now+trem)) finished=0
+    if [ "$tid" = 0 ]; then new_session timer; tid=$sid; else
+     add_sql "UPDATE sessions SET status='running',ended_at=NULL WHERE id=$tid; INSERT INTO segments(session_id,started_at,deadline) VALUES($tid,$now,$tend);"
+    fi
+   fi
+  else
+   if [ "$wrun" = 1 ]; then pause_all; else
+    wrun=1 wstart=$now
+    if [ "$wid" = 0 ]; then new_session watch; wid=$sid; else
+     add_sql "UPDATE sessions SET status='running',ended_at=NULL WHERE id=$wid; INSERT INTO segments(session_id,started_at) VALUES($wid,$now);"
+    fi
+   fi
+  fi; changed=1;;
+ reset)
+  if [ "$mode" = timer ]; then end_session "$tid" stopped "$now"; duration=1500000 trun=0 tend=0 trem=1500000 finished=0 tid=0
+  else end_session "$wid" stopped "$now"; wrun=0 wstart=0 welapsed=0 wid=0; fi; changed=1;;
+ task) task=$task_input label=$label_input; changed=1;;
 esac
-if [ "$changed" = 1 ]; then
-  rev=$((rev+1)); umask 077
-  printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$rev" "$mode" "$duration" "$trun" "$tend" "$trem" "$finished" "$wrun" "$wstart" "$welapsed" "$task" > "$DATA/state.tmp"
-  mv "$DATA/state.tmp" "$DATA/state"
-fi
-bool() { if [ "$1" = 1 ]; then printf true; else printf false; fi; }
-json() {
-  printf '{"revision":%s,"now":%s,"state":{"mode":"%s","duration":%s,"taskEncoded":"%s","timer":{"running":%s,"end":%s,"remaining":%s,"finished":%s},"watch":{"running":%s,"started":%s,"elapsed":%s}}}\n' "$rev" "$now" "$mode" "$duration" "$task" "$(bool "$trun")" "$tend" "$trem" "$(bool "$finished")" "$(bool "$wrun")" "$wstart" "$welapsed"
-}
-if [ "$changed" = 1 ] || [ ! -f "$DATA/public/state.json" ]; then
-  mkdir -p "$DATA/public"
-  umask 022
-  json > "$DATA/public/state.json.tmp"
-  chmod 644 "$DATA/public/state.json.tmp"
-  mv "$DATA/public/state.json.tmp" "$DATA/public/state.json"
-fi
-printf 'Content-Type: application/json\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n'
-json
+save_state
+publish
+headers
+state_json

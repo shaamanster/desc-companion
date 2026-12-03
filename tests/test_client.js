@@ -18,9 +18,9 @@ function client(at, timerEnd, cached) {
     sent.push(body);
     var self=this;
     function respond(){
-      if (body && body.indexOf('command=task\n')===0) {
+      if (body && body.indexOf('\ntask=')>=0) {
         if(fail){fail=false;self.status=503;self.onload();return;}
-        shared.state.taskEncoded=body.split('\n')[1].slice(5); shared.revision++;
+        var taskLine=body.split('\n').filter(function(line){return line.indexOf('task=')===0;})[0]; shared.state.taskEncoded=taskLine.slice(5); var labelLine=body.split('\n').filter(function(line){return line.indexOf('label=')===0;})[0];shared.state.labelId=labelLine?Number(labelLine.slice(6)):0;shared.revision++;
       }
       self.status=200;self.responseText=JSON.stringify(shared);self.onload();
     }
@@ -41,6 +41,10 @@ var e=client(noon);e.hold(true);e.edit('First');e.step(600);e.edit('Newest');e.s
 e.el('language').value='uk';e.el('language').onchange();assert.equal(e.context.document.documentElement.lang,'uk');assert.equal(e.el('task').placeholder,'Над чим працюємо?');
 var restored=client(noon+2000,0,e.store);assert.equal(restored.context.document.documentElement.lang,'uk');
 d.edit('Emoji \ud83d');d.step(600);assert.equal(Buffer.from(d.shared.state.taskEncoded,'base64').toString(),'Emoji ');
+var immediate=client(noon);immediate.edit('Typed before start');immediate.el('dialButton').onclick();assert.equal(Buffer.from(immediate.shared.state.taskEncoded,'base64').toString(),'Typed before start');
+var clockClient=client(noon);clockClient.el('format12').value='12';clockClient.el('format12').checked=true;clockClient.el('format12').onchange();assert.equal(clockClient.el('clock').textContent,'12:00');assert.equal(clockClient.el('clockPeriod').textContent,'PM');assert.equal(clockClient.el('workEnd').value,'06:00');
+clockClient.el('workStart').value='12:30';clockClient.el('workStartPeriod').value='AM';clockClient.el('workStart').onchange();
+clockClient.el('format24').value='24';clockClient.el('format24').checked=true;clockClient.el('format24').onchange();assert.equal(clockClient.el('workStart').value,'00:30');assert.equal(clockClient.el('workEnd').value,'18:00');
 var en=Object.keys(e.context.window.DeskI18N.en).sort(),uk=Object.keys(e.context.window.DeskI18N.uk).sort();assert.deepEqual(en,uk);
 var html=fs.readFileSync('public/index.html','utf8'), labels=html.match(/data-i18n(?:-aria)?="[^"]+"/g)||[];
 labels.forEach(function(label){var key=label.split('=')[1].slice(1,-1);assert(e.context.window.DeskI18N.en[key],key);});

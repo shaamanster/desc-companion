@@ -95,3 +95,13 @@ footer{margin-top:8px}
 .dial{width:62vw}
 }
 
+#remaining,#status{display:block}
+#taskStatus{display:block;min-height:16px;margin-top:3px;font-size:12px;color:#a1b2ac}
+footer{position:relative}
+.workspace{height:calc(100vh - 152px)}
+.dial{width:calc(100vh - 156px)}
+.languagePicker{display:flex;align-items:center;justify-content:center;margin:8px 0 16px}
+select{font:inherit;background:#172125;color:#e5ece9;border:1px solid #405052;border-radius:8px;min-height:44px;padding:8px 12px;margin-left:12px}
+@media(max-height:500px) and (orientation:landscape){.workspace{height:calc(100vh - 130px)}.dial{width:calc(100vh - 130px)}}
+@media(orientation:portrait){.workspace{height:auto}.dial{width:57vw}}
+.quickTimers button{white-space:nowrap;font-size:14px;padding-left:1px;padding-right:1px}

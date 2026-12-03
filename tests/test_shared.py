@@ -5,7 +5,7 @@ with tempfile.TemporaryDirectory() as d:
  def request(command=None, extra='', ctype='application/octet-stream'):
   body=('command='+command+'\n'+extra+'\n') if command else ''
   env=dict(os.environ,DESK_DATA_DIR=d,REQUEST_METHOD='POST' if command else 'GET',CONTENT_TYPE=ctype,CONTENT_LENGTH=str(len(body.encode())))
-  out=subprocess.check_output(['sh',script],input=body.encode(),env=env).decode()
+  out=subprocess.check_output(['sh',script],input=body.encode(),env=env,stderr=subprocess.PIPE).decode()
   headers,body=out.replace('\r\n','\n').split('\n\n',1)
   return headers,json.loads(body)
  _,a=request(); assert a['state']['timer']['remaining']==1500000
@@ -19,6 +19,10 @@ with tempfile.TemporaryDirectory() as d:
  encoded=base64.b64encode('Спільне завдання 🐧'.encode()).decode()
  _,b=request('task','task='+encoded); assert b['state']['taskEncoded']==encoded
  _,b=request(); assert b['state']['taskEncoded']==encoded
+ for task in ['', 'a', 'ab', 'abc', 'Test saving', 'Український текст', 'Завдання 🐧']:
+  encoded=base64.b64encode(task.encode()).decode()
+  _,b=request('task','task='+encoded)
+  assert b['state']['taskEncoded']==encoded, task
  headers,_=request('timer','minutes=999999'); assert '400' in headers
  headers,_=request('task','task=$(touch /tmp/desk-bad)'); assert '400' in headers
  headers,_=request('reset',ctype='text/plain'); assert '415' in headers

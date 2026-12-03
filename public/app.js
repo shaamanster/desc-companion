@@ -4,13 +4,15 @@
   var defaults = { version: 1, mode: 'timer', task: '', duration: 25 * MIN,
     timer: { running: false, end: 0, remaining: 25 * MIN, finished: false },
     watch: { running: false, started: 0, elapsed: 0 },
-    settings: { workStart: '09:00', workEnd: '18:00', sound: true, dim: false, burn: true, breakInterval: 0, waterInterval: 0, moveInterval: 0 },
+    settings: { lang: 'en', workStart: '09:00', workEnd: '18:00', sound: true, dim: false, burn: true, breakInterval: 0, waterInterval: 0, moveInterval: 0 },
     reminders: { breakInterval: 0, waterInterval: 0, moveInterval: 0 } };
   var state = JSON.parse(JSON.stringify(defaults)), audio = null, storageOK = true;
   var dayEndObserved = 0;
   var offset = 0, clockSet = false, connected = false, busy = false, queue = [], taskEditing = false, taskDelay = null, revision = -1;
+  var taskDue = 0, taskRejected = false, composing = false, taskStatusKey = '', alertKeys = [];
+  function t(key) { return window.DeskI18N[state.settings.lang][key] || key; }
   function nowTime() { return Date.now() + offset; }
-  var reminderNames = { breakInterval: 'Час зробити перерву', waterInterval: 'Час випити води', moveInterval: 'Час трохи порухатись' };
+  var reminderNames = { breakInterval: 'breakReminder', waterInterval: 'waterReminder', moveInterval: 'moveReminder' };
   function el(id) { return document.getElementById(id); }
   function finite(n) { return typeof n === 'number' && isFinite(n); }
   function timeOK(s) { return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
@@ -21,9 +23,12 @@
       if (finite(saved.lastDayAlarm)) { state.lastDayAlarm = saved.lastDayAlarm; }
       if (saved.mode === 'timer' || saved.mode === 'watch') { state.mode = saved.mode; }
       if (typeof saved.task === 'string') { state.task = saved.task.slice(0, 180); }
+      taskEditing = saved.taskPending === true;
+      if (taskEditing) { taskStatusKey = 'taskPending'; }
       if (finite(saved.duration) && saved.duration >= MIN && saved.duration <= 1440 * MIN) { state.duration = saved.duration; }
-      var t = saved.timer, w = saved.watch, s = saved.settings || {}, r = saved.reminders || {};
-      if (t && finite(t.end) && finite(t.remaining) && t.remaining >= 0 && t.remaining <= 1440 * MIN) { state.timer = { running: t.running === true && t.end > 0, end: t.end, remaining: t.remaining, finished: t.finished === true }; }
+      var timerSaved = saved.timer, w = saved.watch, s = saved.settings || {}, r = saved.reminders || {};
+      if (s.lang === 'en' || s.lang === 'uk') { state.settings.lang = s.lang; }
+      if (timerSaved && finite(timerSaved.end) && finite(timerSaved.remaining) && timerSaved.remaining >= 0 && timerSaved.remaining <= 1440 * MIN) { state.timer = { running: timerSaved.running === true && timerSaved.end > 0, end: timerSaved.end, remaining: timerSaved.remaining, finished: timerSaved.finished === true }; }
       if (w && finite(w.started) && finite(w.elapsed) && w.elapsed >= 0) { state.watch = { running: w.running === true && w.started > 0, started: w.started, elapsed: w.elapsed }; }
       if (timeOK(s.workStart)) { state.settings.workStart = s.workStart; }
       if (timeOK(s.workEnd)) { state.settings.workEnd = s.workEnd; }
@@ -33,9 +38,12 @@
         if (finite(r[k]) && r[k] > 0) { state.reminders[k] = r[k]; }
       });
     }
+    var preferredLanguage = localStorage.getItem('desk-companion-language');
+    if (preferredLanguage === 'en' || preferredLanguage === 'uk') { state.settings.lang = preferredLanguage; }
   } catch (ignore) { storageOK = false; }
   function save() {
     state.clockOffset = offset;
+    state.taskPending = taskEditing;
     try { localStorage.setItem(KEY, JSON.stringify(state)); storageOK = true; }
     catch (ignore) { storageOK = false; }
     el('storageWarning').hidden = storageOK;
@@ -68,7 +76,7 @@
     } catch (ignore) {}
   }
   document.addEventListener('click', unlockAudio, true);
-  function notify(messages, tones) { text('alertText', messages.join(' · ')); el('alert').hidden = false; beep(tones); }
+  function notify(messages, tones) { alertKeys = messages; text('alertText', messages.map(t).join(' · ')); el('alert').hidden = false; beep(tones); }
   function remaining(now) { return state.timer.running ? Math.max(0, state.timer.end - now) : state.timer.remaining; }
   function elapsed(now) { return state.watch.elapsed + (state.watch.running ? Math.max(0, now - state.watch.started) : 0); }
   function sector(ratio) {
@@ -85,12 +93,12 @@
   }
   function workday(now) {
     if (dayEndObserved && now >= dayEndObserved && now - dayEndObserved < MIN && state.lastDayAlarm !== dayEndObserved) {
-      state.lastDayAlarm = dayEndObserved; save(); notify(['Робочий день завершено'], 3);
+      state.lastDayAlarm = dayEndObserved; save(); notify(['dayDone'], 3);
     }
     var d = new Date(now), a = state.settings.workStart.split(':'), b = state.settings.workEnd.split(':');
     var start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), +a[0], +a[1]).getTime();
     var end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), +b[0], +b[1]).getTime();
-    if (end === start) { text('dayRemaining', 'Вкажіть різний початок і кінець дня'); text('dayPercent', '—'); el('dayBar').style.width = '0%'; el('dayProgress').setAttribute('aria-valuenow', '0'); return; }
+    if (end === start) { text('dayRemaining', t('workdayInvalid')); text('dayPercent', '—'); el('dayBar').style.width = '0%'; el('dayProgress').setAttribute('aria-valuenow', '0'); return; }
     if (end < start) {
       if (now < end) { start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, +a[0], +a[1]).getTime(); }
       else { end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, +b[0], +b[1]).getTime(); }
@@ -99,19 +107,33 @@
     var percent = Math.max(0, Math.min(100, (now - start) / (end - start) * 100));
     el('dayBar').style.width = percent.toFixed(1) + '%'; el('dayProgress').setAttribute('aria-valuenow', Math.round(percent));
     text('dayPercent', Math.floor(percent) + '%');
-    text('dayRemaining', now < start ? 'До початку: ' + format(start - now, true) : now >= end ? 'Робочий день завершено' : 'До завершення: ' + format(end - now, true));
+    text('dayRemaining', now < start ? t('beforeStart') + format(start - now, true) : now >= end ? t('dayDone') : t('untilEnd') + format(end - now, true));
+  }
+  function applyLanguage() {
+    document.documentElement.lang = state.settings.lang;
+    var nodes = document.querySelectorAll('[data-i18n]'), i;
+    for (i = 0; i < nodes.length; i++) { nodes[i].textContent = t(nodes[i].getAttribute('data-i18n')); }
+    nodes = document.querySelectorAll('[data-i18n-aria]');
+    for (i = 0; i < nodes.length; i++) { nodes[i].setAttribute('aria-label', t(nodes[i].getAttribute('data-i18n-aria'))); }
+    nodes = document.querySelectorAll('[data-minutes]');
+    for (i = 0; i < nodes.length; i++) { nodes[i].textContent = nodes[i].getAttribute('data-minutes') + ' ' + t('minutes'); }
+    el('task').placeholder = t('taskPlaceholder');
+    el('language').value = state.settings.lang;
+    if (!el('alert').hidden) { text('alertText', alertKeys.map(t).join(' · ')); }
   }
   function render(now) {
-    var d = new Date(), days = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота'];
-    var months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-    text('clock', pad(d.getHours()) + ':' + pad(d.getMinutes())); text('date', days[d.getDay()] + ', ' + d.getDate() + ' ' + months[d.getMonth()]);
+    text('taskStatus', taskStatusKey ? t(taskStatusKey) : '');
+    text('syncStatus', connected ? t('shared') : t('offline'));
+    var d = new Date(), days = t('days'), months = t('months');
+    text('clock', pad(d.getHours()) + ':' + pad(d.getMinutes()));
+    text('date', days[d.getDay()] + ', ' + d.getDate() + ' ' + months[d.getMonth()]);
     var timer = state.mode === 'timer', running = timer ? state.timer.running : state.watch.running;
     var ms = timer ? remaining(now) : elapsed(now), ratio = timer ? Math.max(0, Math.min(1, ms / state.duration)) : 1;
-    text('remaining', format(ms, timer)); text('status', timer ? state.timer.finished ? 'Час завершився' : running ? 'Час для фокусу' : ms === state.duration ? 'Торкніться для старту' : 'Пауза' : running ? 'Поточна сесія' : ms ? 'Сесію призупинено' : 'Готовий до роботи');
+    text('remaining', format(ms, timer)); text('status', timer ? state.timer.finished ? t('finished') : running ? t('focusing') : ms === state.duration ? t('tapStart') : t('pause') : running ? t('session') : ms ? t('sessionPaused') : t('ready'));
     el('sector').setAttribute('d', sector(ratio));
     el('sector').setAttribute('fill', !timer ? '#486b7a' : timerColor(ratio));
-    el('dialButton').setAttribute('aria-label', running ? 'Пауза' : timer && state.timer.finished ? 'Запустити 25 хвилин' : 'Запустити або продовжити таймер');
-    text('start', running ? 'Пауза' : (timer ? state.timer.finished ? 'Знову' : ms < state.duration ? 'Продовжити' : 'Старт' : ms > 0 ? 'Продовжити' : 'Старт'));
+    el('dialButton').setAttribute('aria-label', running ? t('pause') : timer && state.timer.finished ? t('start25') : t('toggleSession'));
+    text('start', running ? t('pause') : (timer ? state.timer.finished ? t('again') : ms < state.duration ? t('resume') : t('start') : ms > 0 ? t('resume') : t('start')));
     el('timerMode').setAttribute('aria-pressed', String(timer)); el('watchMode').setAttribute('aria-pressed', String(!timer));
     document.body.className = (state.settings.dim ? 'dim ' : '') + (timer && state.timer.finished ? 'finished' : '');
     el('dim').setAttribute('aria-pressed', String(state.settings.dim));
@@ -123,7 +145,7 @@
     var now = nowTime(), changed = false, messages = [];
     if (state.timer.running && now >= state.timer.end) {
       state.timer.running = false; state.timer.remaining = 0; state.timer.finished = true;
-      changed = true; messages.push('Таймер завершився. Час перепочити.');
+      changed = true; messages.push('timerDone');
     }
     Object.keys(reminderNames).forEach(function (k) {
       var interval = state.settings[k] * MIN;
@@ -151,13 +173,30 @@
   for (var i = 0; i < buttons.length; i++) { buttons[i].onclick = function () { startTimer(+this.getAttribute('data-minutes')); }; }
   el('customForm').onsubmit = function (event) { event.preventDefault(); var n = Number(el('customMinutes').value); if (isFinite(n) && n >= 1 && n <= 1440 && n === Math.floor(n)) { startTimer(n); } };
   el('task').value = state.task;
-  el('task').oninput = function () {
-    taskEditing = true; state.task = this.value.slice(0, 180); save();
+  function encodeTask(value) { return btoa(unescape(encodeURIComponent(value))); }
+  function cleanTask(value) {
+    // Avoid encoding an incomplete UTF-16 pair during IME/emoji input.
+    return value.slice(0, 180).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, function (part) { return part.length === 2 ? part : ''; });
+  }
+  function flushTask() {
+    if (busy || !connected || !taskEditing || taskRejected || composing || Date.now() < taskDue) { return; }
+    request('task', 'task=' + encodeTask(state.task), state.task);
+  }
+  function editTask() {
+    if (composing) { return; }
+    state.task = cleanTask(el('task').value); el('task').value = state.task;
+    taskEditing = true; taskRejected = false; taskDue = Date.now() + 500;
+    taskStatusKey = connected ? 'taskSaving' : 'taskPending'; save(); tick();
     if (taskDelay) { window.clearTimeout(taskDelay); }
-    taskDelay = window.setTimeout(function () {
-      var encoded = btoa(unescape(encodeURIComponent(state.task)));
-      send('task', 'task=' + encoded);
-    }, 500);
+    taskDelay = window.setTimeout(flushTask, 500);
+  }
+  el('task').oninput = editTask;
+  el('task').oncompositionstart = function () { composing = true; };
+  el('task').oncompositionend = function () { composing = false; editTask(); };
+  el('language').onchange = function () {
+    state.settings.lang = this.value === 'uk' ? 'uk' : 'en';
+    try { localStorage.setItem('desk-companion-language', state.settings.lang); } catch (ignore) {}
+    save(); applyLanguage(); tick();
   };
   el('dim').onclick = function () { state.settings.dim = !state.settings.dim; save(); tick(); };
   el('controlsToggle').onclick = function () { el('controlPanel').hidden = !el('controlPanel').hidden; this.setAttribute('aria-expanded', String(!el('controlPanel').hidden)); };
@@ -191,28 +230,39 @@
       try { state.task = decodeURIComponent(escape(atob(shared.taskEncoded))); } catch (ignore) { state.task = ''; }
       if (el('task').value !== state.task) { el('task').value = state.task; }
     }
-    if (shared.timer.finished && wasRunning && oldEnd === shared.timer.end && !completedHere) { notify(['Таймер завершився. Час перепочити.']); }
+    if (shared.timer.finished && wasRunning && oldEnd === shared.timer.end && !completedHere) { notify(['timerDone']); }
     if (oldEnd !== shared.timer.end || (completedHere && !state.timer.finished)) { el('alert').hidden = true; }
     if (revision !== response.revision) { revision = response.revision; save(); } tick();
   }
-  function request(command, extra) {
+  function request(command, extra, taskSnapshot) {
     busy = true;
     var xhr = new XMLHttpRequest(), ended = false;
     xhr.open(command ? 'POST' : 'GET', command || !clockSet ? 'cgi-bin/state' : 'shared/state.json?_=' + Date.now(), true);
-    xhr.timeout = 4000;
+    xhr.timeout = 10000;
     if (command) { xhr.setRequestHeader('Content-Type', 'application/octet-stream'); }
     function finish(ok) {
       if (ended) { return; } ended = true; busy = false;
       connected = ok;
-      text('syncStatus', ok ? 'Спільний таймер' : 'Немає зв’язку з Pi');
-      if (!ok && command) { notify(['Команду не підтверджено. Перевірте зв’язок і стан таймера.']); }
-      if (queue.length) { var next = queue.shift(); request(next[0], next[1]); }
+      text('syncStatus', ok ? t('shared') : t('offline'));
+      if (command === 'task' && !ok) {
+        taskStatusKey = taskRejected ? 'taskRejected' : 'taskPending'; save();
+      } else if (!ok && command) { notify(['commandFailed']); }
+      if (!ok && taskEditing) { taskStatusKey = taskRejected ? 'taskRejected' : 'taskPending'; }
+      tick();
+      if (queue.length && connected) { var next = queue.shift(); request(next[0], next[1]); }
+      else if (!queue.length) { flushTask(); }
     }
     xhr.onload = function () {
       try {
-        if (xhr.status !== 200) { finish(false); return; }
+        if (xhr.status !== 200) {
+          if (command === 'task' && xhr.status >= 400 && xhr.status < 500) { taskRejected = true; }
+          finish(false); return;
+        }
         var response = JSON.parse(xhr.responseText);
-        if (command === 'task' && response.state.taskEncoded === btoa(unescape(encodeURIComponent(state.task)))) { taskEditing = false; }
+        if (command === 'task' && response.state.taskEncoded !== encodeTask(taskSnapshot)) { finish(false); return; }
+        if (command === 'task' && taskSnapshot === state.task && response.state.taskEncoded === encodeTask(taskSnapshot)) {
+          taskEditing = false; taskStatusKey = 'taskSaved'; save();
+        }
         applyShared(response); finish(true);
       } catch (ignore) { finish(false); }
     };
@@ -220,10 +270,10 @@
     xhr.send(command ? 'command=' + command + '\n' + (extra || '') + '\n' : null);
   }
   function send(command, extra) {
-    if (!connected) { notify(['Немає зв’язку з Raspberry Pi. Керування стане доступним після підключення.']); return; }
+    if (!connected) { notify(['offlineControl']); return; }
     if (busy) { queue.push([command, extra]); } else { request(command, extra); }
   }
-  el('storageWarning').hidden = storageOK; tick();
+  el('storageWarning').hidden = storageOK; applyLanguage(); tick();
   window.setInterval(tick, 1000);
   request(); window.setInterval(function () { if (!busy && !document.hidden) { request(); } }, 1000);
 }());

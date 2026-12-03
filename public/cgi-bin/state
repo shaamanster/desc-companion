@@ -3,14 +3,17 @@
 set -eu
 export LC_ALL=C
 DATA=${DESK_DATA_DIR:-/data}
-reply_error() { printf 'Status: %s\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n{"error":"%s"}\n' "$1" "$2"; exit 0; }
+reply_error() { printf 'Desk Companion request rejected: %s %s\n' "$1" "$2" >&2; printf 'Status: %s\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n{"error":"%s"}\n' "$1" "$2"; exit 0; }
 case "${REQUEST_METHOD:-GET}" in GET) command=read;; POST)
   [ "${CONTENT_TYPE:-}" = 'application/octet-stream' ] || reply_error '415 Unsupported Media Type' 'content_type'
   case "${CONTENT_LENGTH:-}" in ''|*[!0-9]*) reply_error '400 Bad Request' 'length';; esac
   [ "$CONTENT_LENGTH" -le 2048 ] || reply_error '413 Content Too Large' 'length'
   body=$(dd bs=1 count="$CONTENT_LENGTH" 2>/dev/null)
   command= minutes= task_input=
-  while IFS='=' read -r key value; do
+  # Split only the first '='; read with IFS='=' drops a single Base64 padding '='.
+  while IFS= read -r line; do
+    key=${line%%=*}
+    value=${line#*=}
     case "$key" in command) command=$value;; minutes) minutes=$value;; task) task_input=$value;; '') :;; *) reply_error '400 Bad Request' 'field';; esac
   done <<EOF
 $body

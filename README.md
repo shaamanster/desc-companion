@@ -1,38 +1,40 @@
 # Desk Companion
 
-**Один таймер на всіх пристроях. Старий Android — постійний дисплей для фокусу.**
+**English** | [Українська](README.uk.md)
 
-A lightweight, self-hosted focus dashboard for an old Android phone, with one shared timer across phones, tablets and desktop browsers. Runs on a Raspberry Pi with Docker, without a database or frontend framework.
+**One shared timer on every device. Turn an old Android phone into a permanent focus display.**
+
+Desk Companion is a lightweight, self-hosted productivity dashboard for a Raspberry Pi. It shows a large clock, a visual countdown, your current task and workday progress. It is designed to make passing time easier to notice and support everyday focus, including ADHD workflows.
 
 ![Desk Companion in landscape](docs/screenshot.jpg)
 
-Desk Companion перетворює старий смартфон на спокійний інформаційний дисплей біля монітора: великий годинник, візуальний таймер, поточне завдання й прогрес робочого дня. Створений для щоденної роботи та підтримки уваги, зокрема коли важливо краще відчувати плин часу.
+Start a timer on your computer and see the same countdown on your phone. Pause it on the phone and the change appears on the computer. Phones, tablets and desktop browsers use one shared state on the Pi; there is no need to refresh after each action.
 
-Запустіть таймер із комп’ютера — телефон покаже той самий відлік. Поставте його на паузу з телефона — зміна з’явиться на комп’ютері. Усі пристрої працюють з одним станом на Raspberry Pi; телефон не потрібно перезавантажувати після кожної дії.
+## Features
 
-## Можливості
+- Large 24-hour clock, date and day of the week.
+- Visual countdown: a shrinking circular sector gradually changes from green through orange to red.
+- **25 minutes by default.** Tap the circle to start, tap again to pause, and tap again to resume.
+- Four permanent **5 / 15 / 30 / 60 min** buttons in two columns between the clock and timer. Each starts a new countdown immediately.
+- Custom durations from 1 to 1440 minutes, reset and stopwatch in the Controls panel.
+- An optional shared task label. A task is never required to start a timer.
+- Task autosave with an inline save status, a local draft and retry after reconnection.
+- Configurable workday start/end, progress bar and time remaining. Overnight shifts are supported.
+- Optional break, water and movement reminders.
+- One quiet tone when the timer finishes, three at the configured end of the workday, plus visual notifications.
+- Dark interface, dim mode and a small display shift once a minute.
+- Landscape first, with a portrait layout as well.
+- English and Ukrainian interface languages, saved independently on each device.
 
-- Великий годинник у 24-годинному форматі, дата й день тижня.
-- Круговий таймер: сектор зменшується, колір поступово змінюється від зеленого через помаранчевий до червоного.
-- **25 хвилин за замовчуванням.** Торкніться кола, щоб почати; наступне торкання ставить на паузу, ще одне продовжує.
-- Чотири постійні кнопки **5 / 15 / 30 / 60 хв** у дві колонки між годинником і таймером. Натискання одразу запускає новий відлік.
-- Довільна тривалість 1–1440 хв, скидання й секундомір через панель «Керування».
-- Необов’язковий підпис поточного завдання. Він синхронізується, але не впливає на можливість запустити таймер.
-- Налаштовувані початок і кінець робочого дня, смуга прогресу й залишок часу. Підтримуються зміни через північ.
-- Нагадування про перерву, воду й рух; кожне можна окремо вимкнути.
-- Один тихий звуковий сигнал після таймера, три — наприкінці налаштованого робочого дня. Є візуальне повідомлення.
-- Темна тема, приглушення та невеликий зсув зображення щохвилини.
-- Основна орієнтація landscape; portrait також підтримується.
+## Requirements
 
-## Вимоги
+**Host:** a Raspberry Pi or another Linux host running Docker Engine and Docker Compose v2. The BusyBox image supports ARM; this project has been tested on an ARM64 (`aarch64`) Raspberry Pi.
 
-**Сервер:** Raspberry Pi або інший Linux-хост із Docker Engine та Docker Compose v2. Образ BusyBox підтримує ARM; проєкт перевірений на Raspberry Pi ARM64 (`aarch64`).
+**Client:** a browser with JavaScript, localStorage and SVG. The interface uses ES5 and CSS flexbox to accommodate older Android WebViews, including Android 7. Open the same URL on your desktop, tablet or phone. The installed WebView version depends on the device.
 
-**Клієнт:** браузер із JavaScript, localStorage та SVG. Інтерфейс написаний на ES5 і CSS flexbox із розрахунком на старий Android WebView, зокрема Android 7. На комп’ютері, планшеті й телефоні відкривається та сама адреса. Версія WebView залежить від конкретного пристрою.
+No Node.js, Python, npm, database or separate backend daemon is required on the host. There are no external API calls, CDNs, web fonts or network dependencies during normal operation.
 
-На сервері не потрібні Node.js, Python, npm, БД чи окремий backend-процес. Зовнішніх API, CDN, шрифтів і мережевих залежностей під час роботи немає.
-
-## Швидкий запуск на Raspberry Pi
+## Quick start on a Raspberry Pi
 
 ```sh
 git clone https://github.com/shaamanster/desc-companion.git
@@ -42,7 +44,7 @@ id -u
 id -g
 ```
 
-Відредагуйте `.env`:
+Edit `.env` for your host:
 
 ```dotenv
 DESK_BIND_IP=192.168.1.5
@@ -51,7 +53,7 @@ DESK_UID=1000
 DESK_GID=1000
 ```
 
-`DESK_BIND_IP` — локальна IP-адреса вашого Pi, `DESK_PORT` — вільний порт. UID і GID мають збігатися з користувачем, від якого створюєте `data/` (результат `id -u` та `id -g`). Приклад містить адресу початкової установки; для іншої мережі замініть її.
+`DESK_BIND_IP` is your Pi's LAN IP address; `DESK_PORT` must be free. Set UID and GID to the user who creates `data/`, using the output of `id -u` and `id -g`. The address above is an installation example; replace it for your network.
 
 ```sh
 mkdir -p data/public
@@ -61,105 +63,114 @@ sudo docker compose -p desk-companion config --quiet
 sudo docker compose -p desk-companion up -d
 ```
 
-Відкрийте **http://192.168.1.5:8092/** на будь-якому пристрої у тій самій мережі або використайте свою адресу й порт. Якщо `.env` не створено, сервер за замовчуванням прив’язується до `127.0.0.1:8092`, доступного лише на самому хості.
+Open **http://192.168.1.5:8092/** from any device on the same network, substituting your configured address and port. Without an `.env` file, the default binding is `127.0.0.1:8092`, accessible only on the host itself.
 
-Застосунок — окремий Compose-проєкт: власна папка та вільний порт дозволяють розмістити його поруч із Zabbix або іншими контейнерами. Перезапуск Docker чи Raspberry Pi для встановлення не потрібний.
+Desk Companion runs as its own Compose project. A separate directory and an unused port allow it to coexist with Zabbix or other containers. Installing it does not require restarting Docker or the Pi.
 
-## Android і Webview Kiosk
+## Android and Webview Kiosk
 
-1. Встановіть [Webview Kiosk із F-Droid](https://f-droid.org/en/packages/uk.nktnet.webviewkiosk/index.html), package `uk.nktnet.webviewkiosk`. [Документація kiosk](https://webviewkiosk.nktnet.uk/).
-2. Установіть початкову/home адресу вашого Desk Companion.
-3. Увімкніть JavaScript, DOM storage/localStorage і локальний HTTP, якщо вони вимкнені. Назви пунктів залежать від версії kiosk.
-4. Увімкніть fullscreen, landscape та збереження екрана ввімкненим. На Huawei за потреби виключіть kiosk з оптимізації батареї, якщо система закриває застосунок.
-5. Вимкніть періодичне автоматичне перезавантаження: синхронізація працює без нього.
-6. Один раз торкніться екрана після завантаження для дозволу звуку. У «Налаштуваннях» натисніть «Перевірити звук» і відрегулюйте мультимедійну гучність телефона.
-7. Встановіть помірну системну яскравість. Приглушення і зсув зменшують статичність картинки, але не гарантують захисту від вигорання.
+1. Install [Webview Kiosk from F-Droid](https://f-droid.org/en/packages/uk.nktnet.webviewkiosk/index.html), package `uk.nktnet.webviewkiosk`. See the [kiosk documentation](https://webviewkiosk.nktnet.uk/).
+2. Set its start/home URL to your Desk Companion address.
+3. Enable JavaScript, DOM storage/localStorage and local HTTP if disabled. Setting names vary between kiosk versions.
+4. Enable fullscreen, landscape orientation and keep-screen-on. On Huawei devices, exclude the kiosk from battery optimization if the system keeps closing it.
+5. Disable periodic page reloads: synchronization does not need them.
+6. Touch the screen once after loading to allow audio playback. Use **Settings → Test sound** and adjust the phone's media volume.
+7. Use moderate system brightness. Dimming and shifting reduce static content but do not guarantee protection from screen burn-in.
 
-Завдання не потрібно вводити для запуску. Впишіть його лише якщо хочете бачити перед собою поточний фокус роботи.
+Leave the task field empty if you prefer. It is simply an optional reminder of what you are focusing on.
 
-## Керування
+## Interface language
 
-**Коло:** старт / пауза / продовження активної сесії. Після завершеного таймера торкання запускає стандартні 25 хв.
+Open **Controls → Language** and choose **English** or **Українська**. English is the default. The selection is saved on that device and survives page reloads.
 
-**5 / 15 / 30 / 60 хв:** негайно замінюють поточний таймер новим. Якщо потрібна інша тривалість, відкрийте «Керування».
+Buttons, dates, settings, status messages, notifications and accessible labels are translated. Your task text is shared as entered and is not translated.
 
-**Скинути:** зупиняє таймер і повертає 25 хвилин. У режимі секундоміра обнуляє секундомір. Перемикання режиму призупиняє попередню сесію, зберігаючи її значення.
+## Controls
 
-**Звук:** таймер — один короткий тихий сигнал; кінець робочого дня — три; нагадування — один. Кінець робочого дня означає налаштований час завершення, а не опівніч. Відкриття сторінки вже після завершення дня не запускає запізнілий сигнал.
+**Circle:** start, pause or resume the active session. Tapping after a completed countdown starts the default 25 minutes.
 
-**Нагадування:** вимкнені за замовчуванням. Значення 0 вимикає, 1–1440 задає інтервал у хвилинах. Після довгої відсутності немає черги всіх пропущених повідомлень.
+**5 / 15 / 30 / 60 min:** immediately replace the current countdown. For another duration, open **Controls**.
 
-## Що синхронізується
+**Reset:** stop the countdown and return to 25 minutes. In stopwatch mode, reset clears the elapsed time. Switching modes pauses the previous session while retaining its value.
 
-**Спільне для всіх:** режим таймера/секундоміра, тривалість, запуск, пауза, залишок/накопичений час і назва завдання.
+**Task:** edits save automatically after a short typing pause. The status below the field shows whether the text has been saved. A failed connection leaves the draft in the browser and retries saving when the connection returns; it does not interrupt typing with a command popup. A newer draft is not overwritten by an older acknowledgement.
 
-**Локальне на кожному пристрої:** звук, приглушення, зсув екрана, робочі години та інтервали нагадувань. Наприклад, можна залишити звук лише на телефоні, вимкнувши його в браузері комп’ютера.
+**Sound:** one short quiet tone for the timer, three for the end of the workday, and one for a reminder. The workday ends at the configured time, not necessarily midnight. Opening the page after the workday has ended does not play a late end-of-day sound.
 
-Оновлення надходять приблизно раз на секунду. Приховані вкладки припиняють polling і синхронізуються при поверненні. У локальній мережі немає облікових записів: пристрої, які відкрили адресу, керують одним таймером.
+**Reminders:** disabled by default. Set an interval of 1–1440 minutes, or 0 to disable that reminder. Returning after a long absence does not replay a queue of missed reminders.
 
-## Архітектура та збереження
+## Shared state versus device settings
+
+**Shared:** timer/stopwatch mode, duration, start, pause, remaining/elapsed time and the task label.
+
+**Local to each device:** language, sound, dimming, display shifting, workday hours and reminder intervals. For example, you can keep sound enabled on the phone while muting it on the desktop.
+
+Updates normally arrive about once per second. Hidden tabs stop polling and synchronize when brought back into view. There are no user accounts: devices that can access the LAN address control the same timer.
+
+## Architecture and persistence
 
 ```text
-Телефон / планшет / комп’ютер
+Phone / tablet / desktop browser
     ├── HTML + CSS + ES5 JavaScript
-    ├── GET shared/state.json — спільний стан раз на секунду
-    └── GET/POST cgi-bin/state — початкова синхронізація / команди
+    ├── GET shared/state.json — shared state once a second
+    └── GET/POST cgi-bin/state — initial synchronization / commands
                          │
-              BusyBox httpd, один контейнер
+              BusyBox httpd, one container
                          │
-              data/ — файли спільного стану
+              data/ — persistent state files
 ```
 
-- `public/index.html`, `public/style.css`, `public/app.js` — інтерфейс без збірки.
-- `public/cgi-bin/state` — shell CGI, що перевіряє команди й серіалізує зміни через `flock`.
-- `data/state` — приватний файл стану; `data/public/state.json` — його публічне представлення.
-- Записи атомарні: тимчасовий файл замінює попередній. Читання не переписує стан щосекунди.
-- Запущений таймер використовує абсолютний час завершення; секундомір — час старту плюс накопичений час без пауз.
-- Під час підключення враховується різниця між часом клієнта й Pi. Годинник і робочий день використовують локальний час пристрою.
-- localStorage містить кеш і локальні параметри, а Pi залишається джерелом спільного стану.
+- `public/index.html`, `public/style.css`, `public/i18n.js` and `public/app.js`: a frontend with no build step.
+- `public/cgi-bin/state`: a shell CGI handler that validates commands and serializes changes with `flock`.
+- `data/state`: the private state file; `data/public/state.json`: its public representation.
+- Writes are atomic: a temporary file replaces the previous one. Reads do not rewrite state every second.
+- A running countdown uses an absolute end timestamp; the stopwatch uses a start timestamp plus accumulated active time.
+- Initial synchronization accounts for the clock difference between the client and Pi. The clock and workday use the device's local time.
+- localStorage holds cached state, unsaved task drafts and device preferences. The Pi remains the source of shared state.
 
-Контейнер працює непривілейовано, з read-only кореневою системою та без Linux capabilities. `public/` монтується read-only; для запису доступна лише `data/`. Ліміти: **20 MiB RAM**, 0.25 CPU, 32 процеси. `restart: unless-stopped` зберігає автозапуск після перезапуску Docker/Pi.
+The container runs as a non-root user, with a read-only root filesystem and no Linux capabilities. `public/` is mounted read-only; only `data/` is writable. Limits: **20 MiB RAM**, 0.25 CPU and 32 processes. `restart: unless-stopped` enables automatic startup after Docker or host restarts.
 
-Короткі вимірювання на початковому Pi під час синхронізації кількох клієнтів: приблизно 0.5–1.4 MiB RAM та 1–2% CPU. Це знімки конкретної установки, а не гарантований профіль навантаження.
+Short measurements on the original Pi with several connected clients showed roughly 0.5–1.4 MiB RAM and 1–2% CPU. These are snapshots of one installation, not a guaranteed load profile.
 
-## Оновлення, резервна копія та зупинка
+## Updates, backups and shutdown
 
 ```sh
 git pull --ff-only
 sudo docker compose -p desk-companion up -d
 ```
 
-Статичні файли та CGI підключені через bind mount: для їх редагування **не потрібні rebuild або restart**. Після зміни інтерфейсу оновіть сторінку один раз. Подальші зміни таймера синхронізуються автоматично.
+Static assets and CGI are bind-mounted: editing them requires **no image rebuild or container restart**. Refresh the page once after frontend changes. Timer actions then synchronize automatically.
 
-Для резервної копії збережіть `.env` і `data/`. Вони виключені з Git, щоб конфігурація та поточні завдання не потрапляли в репозиторій. Для узгодженої файлової копії можна тимчасово зупинити лише цей проєкт.
+Back up `.env` and `data/`. Both are excluded from Git so local configuration and task state stay out of the repository. You can briefly stop only this Compose project to take a consistent file backup.
 
 ```sh
 sudo docker compose -p desk-companion stop
 sudo docker compose -p desk-companion start
-# Видалити контейнер, зберігши bind-mounted дані:
+# Remove the container while retaining bind-mounted data:
 sudo docker compose -p desk-companion down
 ```
 
-## Межі роботи без мережі
+## Offline behavior and limits
 
-Відкрита сторінка продовжує відлік при втраті Wi-Fi. Після відновлення зв’язку підхоплює актуальний стан Pi. Команда без підтвердження сервера показує повідомлення і не повторюється приховано.
+An already open page keeps counting during a Wi-Fi interruption. Once connected again, it loads the current Pi state. Timer commands without server confirmation show a message and are not silently replayed. Task text is different: saving a task is idempotent, so an unsaved draft is retained and retried after reconnection.
 
-Холодне завантаження сторінки без мережі залежить від кешу WebView і не гарантується. Service Worker та застарілий AppCache не використовуються. Якщо Android закрив або приспав kiosk, точний фоновий будильник не забезпечується; після повернення час буде обчислений заново. Для постійного дисплея тримайте kiosk відкритим та екран увімкненим.
+Loading the page from scratch without a network depends on WebView caching and is not guaranteed. Neither Service Workers nor deprecated AppCache are used. If Android closes or suspends the kiosk, an exact background alarm is not guaranteed; the time is recalculated when the page returns. Keep the kiosk open and the screen awake for a permanent display.
 
-Звук може блокуватися до першого дотику після завантаження. Фактична гучність залежить від телефона. Сумісність конкретного старого WebView та звуку слід перевірити на самому пристрої.
+Audio may be blocked until the first touch after loading. Actual volume depends on the phone. Check the installed WebView and audio behavior on the target device.
 
-## Перевірки для розробки
+## Development checks
 
-На робочому комп’ютері, з кореня репозиторію:
+Run from the repository root on a development machine:
 
 ```sh
 node --check public/app.js
+node --check public/i18n.js
 node tests/test_client.js
 python3 tests/test_shared.py
 ```
 
-Node.js і Python потрібні тільки для цих перевірок; вони не потрібні в runtime. CGI-тести працюють з окремими тимчасовими файлами й не змінюють активний таймер. Перевіряються спільне читання, pause/resume, секундомір, Unicode-завдання, валідація команд, збереження, завершення, кількість сигналів і натискання на коло без завдання.
+Node.js and Python are needed only for these checks, not at runtime. CGI tests use isolated temporary files and never change a running timer. Tests cover shared state, pause/resume, stopwatch, Unicode tasks, validation, persistence, completion, sound counts, circle interaction, autosave retries, stale acknowledgements and both languages.
 
-## Подальші можливості
+## Future scope
 
-У поточну версію не входять MQTT, календар, статистика сесій, історія проєктів або зовнішні інтеграції. Архітектура залишається мінімальною: один дисплей, один спільний таймер, один контейнер.
+MQTT, calendars, session statistics, project history and external integrations are not implemented. The design stays small: one display, one shared timer and one container.

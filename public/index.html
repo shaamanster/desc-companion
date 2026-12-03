@@ -1,12 +1,78 @@
 <!doctype html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101619"><title>Desk Companion</title><link rel="stylesheet" href="style.css?v=4"></head>
-<body><main id="dashboard">
-<header><span id="syncStatus" role="status">Підключення…</span><div><button id="controlsToggle" aria-expanded="false">Керування</button> <button id="dim" aria-pressed="false">Приглушити</button> <button id="settingsToggle" aria-expanded="false">Налаштування</button></div></header>
-<div id="storageWarning" class="notice" hidden>Сховище недоступне. Стан після закриття сторінки не збережеться.</div>
-<section class="workspace"><div class="day"><div class="eyebrow">ЗАРАЗ</div><div id="clock">00:00</div><div id="date"></div><div class="workday"><div class="row"><span>Робочий день</span><span id="dayPercent"></span></div><div class="track" role="progressbar" aria-label="Прогрес робочого дня" id="dayProgress" aria-valuemin="0" aria-valuemax="100"><div id="dayBar"></div></div><p id="dayRemaining"></p></div></div>
-<div id="presets" class="quickTimers" aria-label="Швидкий запуск"><button data-minutes="5">5 хв</button><button data-minutes="15">15 хв</button><button data-minutes="30">30 хв</button><button data-minutes="60">60 хв</button></div>
-<div class="session"><button type="button" class="dial" id="dialButton" aria-label="Запустити 25 хвилин"><svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="110" fill="#202c30"/><path id="sector" fill="#82b79a"/></svg><div class="dialText"><div id="remaining">25:00</div><div id="status">Торкніться для старту</div></div></button></div></section>
-<footer><label class="eyebrow" for="task">ПОТОЧНЕ ЗАВДАННЯ</label><input id="task" maxlength="180" placeholder="На чому зосередимось?" autocomplete="off"></footer>
-<section id="controlPanel" hidden><div class="modes"><button id="timerMode" aria-pressed="true">Таймер</button><button id="watchMode" aria-pressed="false">Секундомір</button></div><div class="controls"><button id="start" class="primary">Старт</button><button id="reset">Скинути</button></div><div class="presets"><form id="customForm"><input id="customMinutes" type="number" min="1" max="1440" value="30" aria-label="Кількість хвилин"><button type="submit">Запустити</button></form></div></section>
-<section id="settings" hidden><h2>Налаштування</h2><div class="settingsGrid"><label>Початок дня <input id="workStart" type="time"></label><label>Кінець дня <input id="workEnd" type="time"></label><label><input id="sound" type="checkbox"> Звук</label><button id="testSound" type="button">Перевірити звук</button><label><input id="burn" type="checkbox"> Зсув екрана раз на хвилину</label></div><p>Нагадування: 0 — вимкнено. Інтервали у хвилинах.</p><div class="settingsGrid"><label>Перерва <input id="breakInterval" type="number" min="0" max="1440"></label><label>Вода <input id="waterInterval" type="number" min="0" max="1440"></label><label>Рух <input id="moveInterval" type="number" min="0" max="1440"></label></div><p>Зсув і приглушення зменшують статичність зображення. Яскравість дисплея налаштуйте також на телефоні.</p></section>
-</main><aside id="alert" role="alert" hidden><div id="alertText"></div><button id="dismiss">Зрозуміло</button></aside><script src="app.js?v=4"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101619">
+  <title>Desk Companion</title>
+  <link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+<main id="dashboard">
+  <header>
+    <span id="syncStatus" role="status">Connecting…</span>
+    <div>
+      <button id="controlsToggle" aria-expanded="false" data-i18n="controls">Controls</button>
+      <button id="dim" aria-pressed="false" data-i18n="dim">Dim</button>
+      <button id="settingsToggle" aria-expanded="false" data-i18n="settings">Settings</button>
+    </div>
+  </header>
+  <div id="storageWarning" class="notice" data-i18n="storageWarning" hidden>Browser storage is unavailable. Local settings cannot be saved.</div>
+  <section class="workspace">
+    <div class="day">
+      <div class="eyebrow" data-i18n="now">NOW</div>
+      <div id="clock">00:00</div>
+      <div id="date"></div>
+      <div class="workday">
+        <div class="row"><span data-i18n="workday">Workday</span><span id="dayPercent"></span></div>
+        <div class="track" role="progressbar" aria-label="Workday progress" data-i18n-aria="dayProgress" id="dayProgress" aria-valuemin="0" aria-valuemax="100"><div id="dayBar"></div></div>
+        <p id="dayRemaining"></p>
+      </div>
+    </div>
+    <div id="presets" class="quickTimers" aria-label="Quick start" data-i18n-aria="quickTimers">
+      <button data-minutes="5">5 min</button><button data-minutes="15">15 min</button>
+      <button data-minutes="30">30 min</button><button data-minutes="60">60 min</button>
+    </div>
+    <div class="session">
+      <button type="button" class="dial" id="dialButton" aria-label="Start 25 minutes">
+        <svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="110" fill="#202c30"/><path id="sector" fill="#82b79a"/></svg>
+        <span class="dialText"><span id="remaining">25:00</span><span id="status">Tap to start</span></span>
+      </button>
+    </div>
+  </section>
+  <footer>
+    <label class="eyebrow" for="task" data-i18n="taskLabel">CURRENT TASK</label>
+    <input id="task" maxlength="180" placeholder="What are you working on?" autocomplete="off" aria-describedby="taskStatus">
+    <span id="taskStatus" role="status" aria-live="polite"></span>
+  </footer>
+  <section id="controlPanel" hidden>
+    <label class="languagePicker"><span data-i18n="language">Language</span>
+      <select id="language"><option value="en">English</option><option value="uk">Українська</option></select>
+    </label>
+    <div class="modes"><button id="timerMode" aria-pressed="true" data-i18n="timer">Timer</button><button id="watchMode" aria-pressed="false" data-i18n="stopwatch">Stopwatch</button></div>
+    <div class="controls"><button id="start" class="primary">Start</button><button id="reset" data-i18n="reset">Reset</button></div>
+    <div class="presets"><form id="customForm"><input id="customMinutes" type="number" min="1" max="1440" value="30" aria-label="Minutes" data-i18n-aria="customMinutes"><button type="submit" data-i18n="launch">Start timer</button></form></div>
+  </section>
+  <section id="settings" hidden>
+    <h2 data-i18n="settings">Settings</h2>
+    <div class="settingsGrid">
+      <label><span data-i18n="workStart">Workday starts</span> <input id="workStart" type="time"></label>
+      <label><span data-i18n="workEnd">Workday ends</span> <input id="workEnd" type="time"></label>
+      <label><input id="sound" type="checkbox"> <span data-i18n="sound">Sound</span></label>
+      <button id="testSound" type="button" data-i18n="testSound">Test sound</button>
+      <label><input id="burn" type="checkbox"> <span data-i18n="burn">Shift display once a minute</span></label>
+    </div>
+    <p data-i18n="remindersHelp">Reminders: 0 disables a reminder. Intervals are in minutes.</p>
+    <div class="settingsGrid">
+      <label><span data-i18n="breakLabel">Break</span> <input id="breakInterval" type="number" min="0" max="1440"></label>
+      <label><span data-i18n="waterLabel">Water</span> <input id="waterInterval" type="number" min="0" max="1440"></label>
+      <label><span data-i18n="moveLabel">Movement</span> <input id="moveInterval" type="number" min="0" max="1440"></label>
+    </div>
+    <p data-i18n="burnHelp">Shifting and dimming reduce static content. Also adjust brightness on your phone.</p>
+  </section>
+</main>
+<aside id="alert" role="alert" hidden><div id="alertText"></div><button id="dismiss" data-i18n="dismiss">Got it</button></aside>
+<script src="i18n.js?v=6"></script>
+<script src="app.js?v=6"></script>
+</body>
+</html>
